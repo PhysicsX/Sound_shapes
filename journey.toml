@@ -1,0 +1,465 @@
+# =====================================================================
+#  Sound Shapes - JOURNEY settings (sacred-geometry genesis)
+#  Run:  python sound_shapes.py --config journey.toml --file song.wav --render out.mp4
+#  Save this file while the app is running and it updates instantly
+#  (or press L). Lines starting with # are comments.
+# =====================================================================
+
+[window]
+# Size of the window AND of recorded/rendered videos. Common sizes:
+#   1920 x 1080  YouTube / landscape HD      1280 x 720  landscape (lighter)
+#   1080 x 1920  YouTube Shorts / Reels / TikTok (vertical)
+#   1080 x 1080  Instagram square
+# You can also override it per run:  --size 1080x1920
+width = 1280
+height = 720
+fullscreen = false
+fps = 60
+show_hud = true              # level bars, BPM and status text (never recorded)
+render_scale = 1.0           # draw at a lower resolution and scale up: 0.66 makes live
+                             # 1080x1920 run much faster (slightly softer picture)
+
+[output]
+# Video file quality and size (for --render and recording).
+bitrate = "6M"               # file size: "4M" ~1.8 GB/hour, "6M" ~2.7 GB/hour, "10M" ~4.5 GB/hour
+crf = 0                      # 0 = use bitrate. Or constant quality instead: 18 = very high (big
+                             # files), 20-23 = high, 28 = low. Size then depends on the picture.
+preset = "medium"            # encoder effort: veryfast (quick, bigger) .. medium .. slow (smaller)
+live_preset = "veryfast"     # used while recording live (V key / --record), must keep up in real time
+audio_bitrate = "256k"
+
+[audio]
+device = ""                  # "" = default input; or a number / part of the name (see --list-devices)
+fft_size = 2048              # bigger = finer low-end detail, slower reaction
+sensitivity = 1.0            # + / - keys change this live
+range_db = 36                # how many dB below the loudest band still shows shapes
+tilt_db_per_octave = 4.5     # boosts highs so hats count as much as the kick
+peak_fall_db_per_s = 3.0     # how fast the auto-level adapts to quieter sound
+release_s = 0.15             # how fast band levels fall after a sound stops
+
+[visual]
+# Defaults for every scene. Each scene below can override any of these.
+background = "#000000"
+trails = 0.16                # how fast old frames fade: 0.02 = long smears, 1 = no trails
+max_shapes = 250
+hue_shift_speed = 0.0        # rotates all hues over time (turns per minute), 0 = off
+mirror = "none"              # none | horizontal | vertical | quad | kaleido   (M key cycles)
+spawn_position = "random"    # random | center | grid | radial      (P key cycles)
+center_spread = 0.25         # for "center": how far from the middle (0..1 of screen)
+grid_cells = 8               # for "grid": cells across the screen width
+motion = "random"            # random | outward | inward | still
+random_shapes = false        # true = every band picks from ALL shapes (R key toggles)
+palette = "bands"            # "bands" = each band's own colours, or a name from [palettes]
+layers = ["shapes"]          # any of: genesis spiral rings solids spiro sacred fractal mandala
+                             #   particles constellation waveform tunnel spectrum grid shapes glitch
+rotate_speed = 0.0           # whole picture keeps turning (turns per second)
+rotate_sway = 0.0            # whole picture rocks back and forth by this many degrees
+rotate_kick = 0.0            # picture jolts by this many degrees on each kick, then springs back
+rotate_fill = true           # zoom in while turned so no corners show
+shape_set = []               # [] = each band uses its own shapes; a list = every band uses
+                             # these (gives a scene its own look), e.g. ["triangle", "line"]
+
+[post]
+# How the picture is rendered - the "look". Scenes can override these too.
+style = "thin"               # thin = fine anti-aliased lines (artistic) | bold = thick flat shapes
+blend = "light"              # light = brightest wins (clean trails) | add = light piles up
+                             # (intense, burns out with long trails) | normal = paint over
+glow = 0.8                   # bloom around bright things (0 = off, 1 = strong, 2 = very strong)
+glow_size = 1.0              # bigger = wider, softer glow
+brightness = 1.0             # overall brightness before glow (lower it if scenes blow out)
+feedback_zoom = 1.0          # each frame the old image is zoomed by this: 1.01 = flies towards
+                             # you (infinite tunnel), 0.99 = sinks away, 1.0 = off
+feedback_rotate = 0.0        # old image turns this many degrees per frame (spirals)
+feedback_dx = 0.0            # old image drifts sideways (pixels per frame)
+feedback_dy = 0.0            # old image drifts up/down: negative = rising smoke/flames
+chroma = 0.0                 # constant RGB colour fringing in pixels
+chroma_kick = 6.0            # extra colour fringing on each kick
+vignette = 0.45              # darker corners (0 = off)
+grain = 0.06                 # film grain (0 = off)
+background_top = "#000000"   # background gradient
+background_bottom = "#000000"
+kaleido_slices = 8           # for mirror = "kaleido": number of mirrored slices (6, 8, 12 ...)
+kaleido_spin = 0.02          # how fast the kaleidoscope turns (turns per second)
+kaleido_zoom = 1.0           # < 1 zooms into the middle of the picture, > 1 shows more
+
+# --- colour grading (like a film colourist) ---
+saturation = 0.75            # 1 = full neon colour, 0.6-0.8 = natural, 0 = black & white
+exposure = 0.0               # brighter (+) / darker (-), in photo stops
+filmic = 0.5                 # soft roll-off of the brightest light instead of hard white (0 = off)
+contrast = 1.1               # 1 = unchanged
+shadows_tint = "#5f7a99"     # colour pushed into the dark parts (cool blue = cinematic)
+highlights_tint = "#ffd9a0"  # colour pushed into the bright parts (warm = cinematic)
+tint_strength = 0.35         # how strong the two tints are (0 = off)
+
+# --- hypnotic motion (all off by default; the hypnotic scenes below switch them on) ---
+breathe = 0.0                # the whole picture zooms in and out smoothly with the beat
+breathe_beats = 1            # one breath per N beats (2 or 4 = slower, deeper)
+kick_zoom = 1.0              # how much of the sharp kick zoom ([kick] zoom_pulse) to use
+swirl = 0.0                  # twist the picture into a vortex (radians at the centre, e.g. 2)
+swirl_breath = 0.0           # swirl tightens and loosens with the beat (0..1)
+swirl_spin = 0.0             # the vortex slowly turns (turns per second)
+
+[kick]
+# Kick detector - drives the techno effects. Tune low/high to your kick's body.
+enabled = true
+low = 40
+high = 120
+threshold = 0.25             # how big a jump counts as a kick (lower = more sensitive)
+min_level = 0.45             # ignore jumps quieter than this (0..1)
+min_interval_s = 0.18        # no two kicks closer than this
+burst_band = "kick"          # which band (by name) spawns the extra burst on a kick
+burst = [3, 6]               # extra shapes per kick (min, max)
+zoom_pulse = 0.04            # whole picture zooms in by this much on each kick
+shake_px = 0                 # random jolt in pixels on each kick
+flash = 0.0                  # white flash strength 0..1.  CAUTION: flashing/strobe can
+                             # trigger photosensitive epilepsy - keep 0 for audiences.
+background_kick = "#0a0806"  # background glow on each kick ("" = off)
+decay_s = 0.12               # how fast kick effects fade out
+
+# =====================================================================
+#  SCENES - the look changes automatically every few bars.
+#  A scene can override ANY setting from [visual] and [post].
+#  enabled = false switches a scene off without deleting it.
+#  N = next scene, B = automatic changes on/off.
+# =====================================================================
+[scenes]
+auto = false                 # the journey is one continuous scene - no switching
+change_every_beats = 32      # 32 kicks = 8 bars of 4/4
+change_every_s = 20          # used when no kick is detected (ambient parts, breaks)
+order = "sequence"           # sequence | random
+clear_on_change = true       # hard cut between scenes (false = scenes blend)
+crossfade_s = 0.0            # dissolve between scenes in seconds (0 = hard cut, e.g. 3)
+
+[[scenes.list]]
+name = "genesis"
+layers = ["genesis"]
+trails = 0.18
+glow = 1.15
+breathe = 0.02
+kick_zoom = 0.2
+background_top = "#0b0805"
+background_bottom = "#000000"
+
+# =====================================================================
+#  PALETTES - name = list of colours. Scenes pick them by name.
+# =====================================================================
+[palettes]
+# --- natural / cinematic ---
+gold_leaf = ["#8c5a2b", "#c9a227", "#e8d8a8", "#b07d3a", "#fff4d6"]
+silver    = ["#7d8a99", "#a9b4bf", "#d5dde5", "#5b6b7a", "#ffffff"]
+copper    = ["#b5652d", "#d98c52", "#f2c299", "#8a3b1c", "#ffe8d1"]
+ocean     = ["#1f7a8c", "#5fa8b5", "#bfe3e6", "#2d5f73", "#f0fbfb"]
+moss      = ["#7a8f3a", "#a7b26a", "#d8d3a1", "#4f6b2f", "#f4efd6"]
+ember     = ["#c4421a", "#e8803a", "#f5b971", "#8a2a10", "#ffe6c2"]
+film      = ["#c2564b", "#e39a5c", "#f2cf8b", "#7a3b5c", "#fff0d6"]
+ink       = ["#8c8070", "#b8ab98", "#e0d6c6", "#5c544a", "#fffaf0"]
+aurora    = ["#3fa37a", "#7fc9a4", "#8f7fc2", "#2e6f73", "#e6f2ea"]
+# --- neon (the earlier look) ---
+deep   = ["#7b2ff7", "#f107a3", "#2de2e6", "#5d3fd3", "#ffffff", "#ff6fd8"]
+gold   = ["#ffb703", "#fb8500", "#ffd60a", "#ff006e", "#ffffff", "#e09f3e"]
+ice    = ["#00e5ff", "#3d5afe", "#ffffff", "#80d8ff", "#1de9b6"]
+acid   = ["#39ff14", "#ccff00", "#00e5ff", "#ffffff", "#ff00a0"]
+violet = ["#7c4dff", "#e040fb", "#ff4081", "#40c4ff", "#ffffff"]
+fire   = ["#ff1e3c", "#ff4b1f", "#ff8a00", "#ffc400", "#ffe8b0"]
+mono   = ["#ffffff", "#bdbdbd", "#757575", "#ff1744"]
+
+# =====================================================================
+#  LAYERS - settings for each layer (switch them on per scene or in [visual])
+# =====================================================================
+[layers.genesis]             # the sacred-geometry journey: one piece that keeps evolving
+size = 0.09                  # circle radius (part of the screen); the full figure is ~5x this
+speed = 1.0                  # 2 = journey goes twice as fast, 0.5 = half as fast
+spin2d = 0.008               # slow turn of the whole figure (turns per second)
+spin3d = 0.05                # how fast the 3D solids turn once they rise out of Metatron's cube
+camera = true                # start close on the point and pull back as the figure grows
+camera_zoom = [3.2, 2.8, 2.3, 1.9, 1.5, 1.15, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0]   # zoom at the start of each stage
+palettes = ["gold_leaf", "silver", "copper", "ocean"]   # one per cycle, blending at each return
+# length of each stage in beats (kicks). Order: point circle vesica seed flower fruit
+# metatron cube star octa cosmos return.  One cycle = 172 beats (~1:20 at 130 BPM).
+beats = { point = 8, circle = 8, vesica = 8, seed = 16, flower = 16, fruit = 12, metatron = 16, cube = 16, star = 16, octa = 16, cosmos = 32, return = 8 }
+
+[layers.spiral]              # classic hypnotic spiral
+arms = 4                     # number of spiral arms
+twist = 2.5                  # turns from the centre to the edge
+radius = 1.1                 # reach (1 = to the screen corner)
+spin = 0.06                  # turns per second (a bit faster when loud)
+width = 0.5                  # how much of the gap each arm fills (0..1)
+fill = 0.55                  # arm brightness (the edge line is brighter)
+react = 0.5                  # mids make the spiral wind tighter (slowly, smoothly)
+points = 160
+kick_spin = 0.05             # small extra turn on each kick
+
+[layers.rings]               # endless concentric rings flowing outwards
+spacing = 0.045              # gap between rings (part of the screen)
+speed = 0.6                  # rings per second (faster when loud)
+width = 2
+moire = true                 # second ring set drifting the other way -> moire patterns
+moire_offset = 0.05          # how far the second centre wanders
+wobble = 0.02                # gentle organic wobble of the rings
+
+[layers.solids]              # nested 3D wireframe polyhedra, each turning with its own band
+types = ["icosahedron", "dodecahedron", "cube"]   # also: tetrahedron, octahedron
+count = 3                    # how many, nested inside each other (max 8)
+radius = 0.4
+react = 0.3                  # how much each grows with its band
+spin = 0.08                  # turns per second (faster when its band is loud)
+kick_spin = 0.6              # random spin burst on each kick
+perspective = 3.0            # smaller = stronger 3D perspective
+width = 1
+vertices = true              # glowing dots on the corners
+
+[layers.spiro]               # spirograph curves
+curves = 3
+radius = 0.42
+points = 900
+react = 0.6                  # how much the loops open up with the music
+spin = 0.03
+change_every_kicks = 16      # one curve changes its pattern every N kicks (0 = never)
+width = 1
+
+[layers.sacred]              # Flower of Life + Metatron's Cube
+rings = 2                    # rings of circles around the centre
+radius = 0.1                 # circle size (part of the screen)
+metatron = true              # the straight-line "cube" connecting 13 centres
+spin = 0.02
+kick_pulse = 0.06
+
+[layers.fractal]             # "whirl": polygons nested inside each other, each slightly turned
+sides = 4                    # 3 = triangles, 4 = squares, 6 = hexagons ...
+depth = 36                   # how many nested polygons
+radius = 0.46
+twist = 0.06                 # base turn per step
+react = 0.1                  # extra twist from the mid frequencies
+spin = 0.03
+copies = 1                   # 1 = one big whirl, 3-6 = a ring of whirls
+
+[layers.particles]           # streams flowing through a moving field; each glows with its band
+count = 700
+speed = 60
+flow_scale = 0.004           # smaller = bigger, smoother swirls
+flow_change = 0.25           # how fast the flow pattern changes
+kick_push = 260              # particles burst outwards on each kick
+streak = 0.06                # length of the motion streaks
+size = 1.5
+
+[layers.constellation]       # fine lines between shapes that are close together
+distance = 0.14              # part of the screen
+max_lines = 260
+width = 1
+
+[layers.mandala]             # rotating rosettes, one ring per band
+rings = 6
+copies = 8                   # polygons per ring (symmetry)
+sides = [3, 4, 5, 6, 8, 12]  # polygon sides per ring
+radius = 0.42
+react = 0.35                 # how much rings grow with their band
+spin = 0.04                  # turns per second
+width = 1
+kick_spin = 0.15             # extra spin burst on each kick
+
+[layers.waveform]            # the actual audio waveform
+mode = "ring"                # ring | line
+radius = 0.3
+amplitude = 0.25
+points = 360
+width = 2
+copies = 2
+
+[layers.tunnel]              # outlines rushing from the centre, one per kick
+shapes = ["square", "hexagon", "triangle", "circle", "octagon"]
+same_shape_per_scene = true  # one shape per scene (false = mix)
+on_kick = true
+on_band = ""                 # also trigger on hits of this band, e.g. "bass"
+speed = 1.8                  # how fast they fly outwards
+start_size = 0.04
+width = 3
+spin = 0.15                  # turns per second
+max = 24
+
+[layers.spectrum]            # circular spectrum, mirrored left/right
+bars = 72
+radius = 0.22                # inner radius (part of the screen)
+length = 0.22                # bar length at full level
+width = 4
+kick_pulse = 0.25            # ring grows by this much on each kick
+low = 30
+high = 16000
+spin = 0.05
+
+[layers.grid]                # cells light up: patterns on kicks, single cells on band hits
+cols = 16
+gap = 4
+decay_s = 0.25
+kick_pattern = true          # rows, columns, checker, crosses, diagonals on kicks
+hit_cells = 3
+
+[layers.glitch]              # sideways slice shifts + colour split on some kicks
+chance = 0.35                # chance per kick
+slices = 8
+max_shift = 0.08             # part of the screen width
+rgb_split = 8                # pixels
+decay_s = 0.15
+
+# ---------------------------------------------------------------------
+#  Frequency bands. Add, remove or change as many as you like.
+#  Each band reacts to sound between low and high (Hz).
+#
+#  shapes : list to pick from. Available:
+#           circle ring square diamond triangle pentagon hexagon octagon
+#           star spark line cross     or ["random"] for any of them.
+#  colors : list of hex colours to pick from  (or use hue = 0..1 instead)
+#  size   : [min, max] radius in pixels at full level (scales with window)
+#  rate   : shapes per second at full level
+#  life   : [min, max] seconds a shape stays
+#  fill   : chance 0..1 a shape is filled instead of an outline
+#  spin   : [min, max] rotation speed (turns per second)
+#  drift  : [min, max] movement speed in pixels per second
+#  grow   : [min, max] growth per second (0.5 = +50%/s; negative shrinks)
+#  hit_burst : extra shapes when this band has a sudden hit [min, max]
+#  gain_db   : boost (+) or cut (-) this band. Use it to bring out a quieter
+#              drum that shares the screen with a loud kick.
+#  hit_threshold : how big a jump counts as a hit in this band (lower = more hits)
+#  hit_min   : ignore hits quieter than this (0..1)
+#  formations: how hit bursts are arranged, picked at random from the list:
+#              single (scattered)  ring  line  burst (explodes from one point)
+#  pulse     : shapes keep growing with their band's level (0 = off, 1 = double)
+#  hit_mode  : "level" = a hit is when the band gets louder (drums)
+#              "flux"  = a hit is when NEW NOTES appear (arps, melodies, chords),
+#                        even if the volume stays the same
+#  flux_threshold : for "flux": how clear a note change must be (lower = more hits)
+#  pitch_position : "x" = shapes are placed left->right by the note's pitch
+#                   "y" = bottom->top by pitch, "" = off. Makes melodies visible.
+#  enabled : false to switch a band off (number keys 1-9 toggle live)
+# ---------------------------------------------------------------------
+
+[[bands]]
+name = "sub"
+low = 20
+high = 50
+shapes = ["ring"]
+colors = ["#ff1e3c", "#b0002a"]
+size = [80, 170]
+rate = 2.5
+life = [0.5, 1.4]
+fill = 0.0
+spin = [0, 0]
+drift = [0, 10]
+grow = [0.2, 0.8]
+hit_burst = [0, 1]
+formations = ["single", "ring"]
+pulse = 0.6
+
+[[bands]]
+name = "kick"
+low = 50
+high = 120
+shapes = ["circle", "ring"]
+colors = ["#ff4b1f", "#ff8a00"]
+size = [50, 120]
+rate = 3
+life = [0.3, 0.9]
+fill = 0.2
+spin = [0, 0]
+drift = [5, 30]
+grow = [0.0, 0.5]
+hit_burst = [1, 3]
+formations = ["ring", "burst", "single"]
+pulse = 0.8
+
+[[bands]]
+name = "bass"                # the Volca Drum's 16th-note hits live here (120-300 Hz)
+low = 120
+high = 300
+gain_db = 8                  # boosted so they show next to the main kick
+hit_threshold = 0.15
+hit_min = 0.35
+shapes = ["square", "diamond"]
+colors = ["#ffc400", "#ff9e00"]
+size = [35, 80]
+rate = 3
+life = [0.4, 1.0]
+fill = 0.2
+spin = [-0.3, 0.3]
+drift = [5, 40]
+grow = [0.0, 0.4]
+hit_burst = [1, 3]
+formations = ["line", "single", "burst"]
+pulse = 0.6
+
+[[bands]]
+name = "lowmid"
+hit_mode = "flux"            # the arp / synth notes live here
+flux_threshold = 1.5
+gain_db = 12
+hit_min = 0.1
+pitch_position = "x"
+low = 300
+high = 900
+shapes = ["triangle"]
+colors = ["#39ff14", "#00d26a"]
+size = [30, 70]
+rate = 4
+life = [0.4, 1.0]
+fill = 0.15
+spin = [-0.4, 0.4]
+drift = [10, 50]
+grow = [0.0, 0.4]
+hit_burst = [1, 2]
+formations = ["single", "single", "line"]
+pulse = 0.4
+
+[[bands]]
+name = "mid"
+hit_mode = "flux"
+flux_threshold = 1.5
+gain_db = 12
+hit_min = 0.1
+pitch_position = "y"
+low = 900
+high = 2500
+shapes = ["hexagon", "pentagon"]
+colors = ["#00e5ff", "#00b3c7"]
+size = [25, 55]
+rate = 5
+life = [0.3, 0.9]
+fill = 0.15
+spin = [-0.4, 0.4]
+drift = [10, 60]
+grow = [0.0, 0.3]
+hit_burst = [1, 2]
+formations = ["single", "single", "line"]
+pulse = 0.4
+
+[[bands]]
+name = "presence"
+low = 2500
+high = 6000
+shapes = ["star", "cross"]
+colors = ["#3d5afe", "#7c4dff"]
+size = [15, 40]
+rate = 6
+life = [0.25, 0.7]
+fill = 0.2
+spin = [-0.6, 0.6]
+drift = [20, 80]
+grow = [0.0, 0.2]
+hit_burst = [2, 4]
+formations = ["burst", "single"]
+pulse = 0.3
+
+[[bands]]
+name = "hats"
+low = 6000
+high = 16000
+shapes = ["spark", "line"]
+colors = ["#e040fb", "#ffffff"]
+size = [10, 30]
+rate = 8
+life = [0.15, 0.45]
+fill = 0.0
+spin = [-1, 1]
+drift = [30, 120]
+grow = [0.0, 0.2]
+hit_burst = [2, 5]
+formations = ["line", "burst", "single"]
+pulse = 0.3
