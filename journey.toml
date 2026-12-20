@@ -153,6 +153,7 @@ moss      = ["#7a8f3a", "#a7b26a", "#d8d3a1", "#4f6b2f", "#f4efd6"]
 ember     = ["#c4421a", "#e8803a", "#f5b971", "#8a2a10", "#ffe6c2"]
 film      = ["#c2564b", "#e39a5c", "#f2cf8b", "#7a3b5c", "#fff0d6"]
 ink       = ["#8c8070", "#b8ab98", "#e0d6c6", "#5c544a", "#fffaf0"]
+pearl     = ["#e9e6df", "#ffffff", "#cfd6de", "#f6efe2", "#ffffff"]
 aurora    = ["#3fa37a", "#7fc9a4", "#8f7fc2", "#2e6f73", "#e6f2ea"]
 # --- neon (the earlier look) ---
 deep   = ["#7b2ff7", "#f107a3", "#2de2e6", "#5d3fd3", "#ffffff", "#ff6fd8"]
@@ -166,6 +167,259 @@ mono   = ["#ffffff", "#bdbdbd", "#757575", "#ff1744"]
 # =====================================================================
 #  LAYERS - settings for each layer (switch them on per scene or in [visual])
 # =====================================================================
+[layers.blackhole]
+# A real black hole (Schwarzschild, non-spinning), ray traced with general relativity: the shadow,
+# the accretion disk lensed over the top and under the bottom, the photon ring, Doppler beaming
+# (the side coming towards you is brighter and bluer), gravitational redshift and lensed stars.
+# The disk turns like real orbits (inner parts faster). The bass heats it up, kicks flare it,
+# hats make it sparkle. Distances are in units of the black hole's mass (horizon = 2).
+inclination = 82             # viewing angle from the disk's axis (90 = edge-on, 0 = from above)
+view = 18                    # how much space fits in half the smaller side of the video (zoom out = bigger)
+r_in = 6                     # inner edge of the disk (6 = the last stable orbit)
+r_out = 14                   # outer edge of the disk
+shift = 0.0                  # move the black hole up (+) or down (-) on screen
+direction = 1                # which way the disk turns (1 or -1)
+stars = 9000                 # background stars (lensed by the black hole too)
+star_brightness = 2.5
+flow = 45                    # how fast the disk turns (inner orbits are always faster than outer ones)
+clumps = 1.0                 # hot spots orbiting in the disk (0 = none); each one keeps its orbit speed
+spot_brightness = 1.2        # how bright the hot spots are
+brightness = 1.0
+bass_heat = 0.7              # how much the bass heats up the disk
+kick_flare = 0.9             # flare on each kick
+sparkle = 1.5                # hot sparks with the hats (0 = off)
+exposure = 1.8
+res = 0.5                    # rendering resolution (share of the video size; 1 = sharpest but slower)
+edge = false                 # the inner circle (shadow edge + photon ring) moves with the frequencies (needs spectrum = true)
+edge_amount = 0.35           # how far the edge bulges where a band is loud (share of the shadow's radius)
+edge_kick = 0.08             # the whole edge pulses this much on each kick
+edge_width = 0.3             # how wide a band around the edge moves (the rest of the image stays still)
+ring = 0.0                   # a glowing rim along the photon ring (the inner circle), lit by the bass and kicks (0 = off)
+ring_width = 0.025           # how thick the rim is
+ring_color = "#ffd9a8"
+inner = false                # a spectrum ring inside the shadow, peaks pointing inwards (needs spectrum = true)
+inner_colors = ["#8a1a00", "#ff5a0a", "#ffa030", "#ffe2a0", "#fff6e6", "#ffa030"]   # the black hole's fire colours, lows to highs ([] = use colors)
+inner_fill = 0.45            # brightness of the fill under the shape (0 = just the outline)
+inner_radius = 0.97          # where it sits (1 = the edge of the shadow)
+inner_height = 0.45          # how far the peaks reach in (share of the shadow's radius)
+inner_brightness = 1.0
+spectrum = false             # paint the frequencies onto the disk: each part glows with its own band
+spectrum_map = "angle"       # "angle" = frequencies run around the disk; "radius" = lows inside, highs outside
+spectrum_angle = 90.0        # where around the disk the lows start (degrees)
+spectrum_color = 0.85        # 1 = pure band colours, 0 = the disk's natural (temperature) colours
+spectrum_base = 0.25         # how bright a silent band still glows
+spectrum_gain = 1.6          # how much a busy band lights up
+bins = 64                    # frequency steps
+low = 30                     # lowest frequency (Hz)
+high = 16000                 # highest frequency (Hz)
+range_db = 42                # loudness range shown (dB)
+contrast = 1.3
+tilt = 2.0                   # lift the highs so the hats show
+fall = 0.15                  # how fast bands fade after a hit (seconds)
+colors = ["#ff2d55", "#ff8a1f", "#ffd60a", "#3dff8a", "#2fd5ff", "#b56bff"]   # from the lows to the highs
+
+[layers.ridges]
+# The spectrum as a scrolling landscape: each moment the frequencies become one glowing ridge line,
+# lows in the middle and highs at the sides, and older lines move back into the distance.
+mode = "landscape"           # "circle" = spectrum around a ring; "flat" = one 2D line; "landscape" = 3D, older lines scroll back
+radius = 0.24                # circle: size of the ring (share of the smaller side of the video)
+circle_height = 0.2          # circle: tallest peak outwards (share of the smaller side)
+inward = 0.25                # circle: peaks also point inwards this much (0 = outwards only)
+spin = 0.0                   # circle: turns per second (0 = still)
+fall = 0.12                  # flat: how fast peaks fall back (seconds)
+flat_height = 0.4            # flat: tallest peak, as a share of the video height (above and below the centre)
+side = 0.03                  # flat: empty space left and right
+vmirror = true               # flat: mirror the line downwards too (false = peaks only go up)
+fill = 0.25                  # flat: brightness of the fill under the line (0 = line only)
+bins = 72                    # frequency points per line
+low = 30                     # lowest frequency (Hz)
+high = 16000                 # highest frequency (Hz)
+rows = 46                    # how many lines are visible
+rate = 24                    # new lines per second (how fast the landscape scrolls)
+mirror = true                # lows in the middle, highs to both sides (false = lows left, highs right)
+range_db = 42                # loudness range shown (dB); smaller = only the loudest peaks stand up
+release_db = 12              # how fast the level adapts when it gets quieter (dB per second)
+contrast = 1.4               # higher = sharper peaks, flatter valleys
+tilt = 2.0                   # lift the highs so the hats show (0 = as measured)
+height = 0.22                # tallest peak, as a share of the video height
+bottom = 0.1                 # space under the front line (share of the height)
+horizon = 0.22               # where the last line sits (share of the height from the top)
+front_width = 0.96           # width of the front line (share of the width)
+back_width = 0.45            # width of the last line
+width = 2.0                  # line width
+kick_lift = 0.03             # the landscape jumps up this much on each kick (share of the height)
+brightness = 1.0
+strobe = 0.12                # white flash on each kick (0 = off)
+colors = ["#ff2d55", "#ff8a1f", "#ffd60a", "#3dff8a", "#2fd5ff", "#b56bff"]   # from the lows to the highs
+
+[layers.signal]
+# A multi-band oscilloscope: the sound split into frequency bands, each drawn as its own waveform in its
+# own colour, lows at the bottom and highs at the top. Each band shows a few cycles of its own
+# frequencies and stands still (triggered like a real scope). Heights scale with the video height.
+mode = "stack"               # "stack" = one lane per band, "overlay" = all bands on one centre line
+fill = 0.9                   # how much of its lane a wave may fill (1 = touches the next lane)
+margin = 0.04                # empty space at the top and bottom (share of the height)
+side = 0.03                  # empty space left and right (share of the width)
+release = 0.8                # how slowly each band's level adapts when it gets quieter (seconds)
+compress = 0.55              # 1 = true sizes, lower = quiet parts drawn bigger (kicks still hit hardest)
+floor = 0.04                 # bands much quieter than the loudest stay small (share of the loudest)
+width = 2.0                  # line width
+kick_width = 1.0             # lines get this much thicker on each kick
+brightness = 1.0
+baseline = true              # faint centre line in each lane
+labels = false               # band names
+bands = [
+  { name = "sub",      low = 25,   high = 60,    window_ms = 120, color = "#ff2d55" },
+  { name = "kick",     low = 60,   high = 130,   window_ms = 70,  color = "#ff8a1f" },
+  { name = "bass",     low = 130,  high = 350,   window_ms = 35,  color = "#ffd60a" },
+  { name = "mid",      low = 350,  high = 1500,  window_ms = 12,  color = "#3dff8a" },
+  { name = "presence", low = 1500, high = 5000,  window_ms = 4,   color = "#2fd5ff" },
+  { name = "hats",     low = 5000, high = 16000, window_ms = 1.6, color = "#b56bff" },
+]                            # window_ms = how much time each lane shows (a few cycles of its frequencies)
+
+[layers.balls]
+# Every kick drops in a new ball; they bounce off the walls and each other, and all of them pop
+# bigger on each kick and shrink back. When there are too many, the oldest pops away.
+max_balls = 50               # most balls at once; after that each kick pops the oldest as the new one comes in
+size = 0.02                  # ball radius (share of the screen)
+size_variety = 0.5           # some bigger, some smaller (0 = all the same)
+speed = 0.6                  # how fast new balls fly (screens per second)
+gravity = 0.35               # pull towards the floor (0 = float around freely)
+bounce = 0.92                # how much speed a bounce keeps (1 = all)
+drag = 0.05                  # air resistance
+kick_push = 0.15             # every kick gives each ball a little shove in a random direction
+pop = 0.6                    # how much bigger the balls get on each kick (0.6 = 60%)
+pop_release = 0.16           # how fast they shrink back (seconds)
+collide = true               # balls bounce off each other
+wall_flash = true            # small rings where balls hit the walls
+brightness = 1.0
+spawn = "random"             # where new balls appear: "random" (upper part of the screen) or "center"
+center_pull = 0.0            # balls drift back towards the middle between kicks (0 = off)
+shock = 0.0                  # a shockwave from the middle on every kick pushes all balls outwards (0 = off)
+min_speed = 0.0              # balls never drift slower than this (screens per second)
+links = 0.0                  # brightness of thin lines between nearby balls (0 = off)
+link_dist = 0.15             # longest line (share of the screen)
+link_color = "#9aa4b4"
+flicker = 0.0                # balls flicker with the hats (0 = off)
+strobe = 0.0                 # white strobe flash on each kick (0 = off)
+colors = ["#d8dde6", "#e8b84a", "#c87a4a", "#a8743a", "#e2a49a", "#7d8796", "#f2e6c8"]   # metals: chrome, gold, copper, bronze, rose gold, gunmetal, champagne
+
+[layers.maze]
+# A retro arcade maze-chase that plays itself to the music: a glowing spark runs the maze eating
+# pellets, four drones chase it - each moving with its own band - and power orbs make them flee.
+# Clear the maze and a new one appears. On every kick the whole game hops and the walls blink.
+cols = 13                    # maze width in cells (odd); the height fits the screen
+seed = 0                     # 0 = new mazes every run; a number = always the same mazes
+loops = 0.04                 # extra openings (more ways round)
+hero_speed = 5.0             # cells per second (faster when it's loud and on kicks)
+drone_speed = 4.0            # cells per second at full band energy
+drone_wander = 0.15          # how often a drone takes a random turn instead of chasing
+drone_bands = [1, 2, 4, 6]   # band each drone moves with ([[bands]] order: 0 sub, 1 kick, 2 bass, 3 lowmid, 4 mid, 5 presence, 6 hats)
+power_s = 5.0                # how long the drones flee after a power orb (seconds, when orbs = true)
+trail = 10                   # length of the spark's trail
+jump = 0.03                  # on each kick the game grows by this much
+hop = 0.12                   # ... and hops up by this many cells
+blink = 0.9                  # how much the walls flash on each kick
+beat_release = 0.14          # how fast the hop and blink settle (seconds)
+flip_every_beats = 16        # walls switch to the second colour every N kicks (0 = never)
+wall_color = "#d02bff"
+wall_color2 = "#1fd2ff"
+wall_brightness = 0.8
+pellet_color = "#ffd9a0"
+hero_color = "#7dfff0"
+drone_colors = ["#ff3b5c", "#3dff8a", "#ffb02e", "#4d8dff"]
+hud = true                   # score and level at the top
+hud_color = "#ffffff"
+orbs = false                 # power orbs in the 4 corners (true = on); off means only the shield beats the drones
+shield = true                # after a break, when the kick comes back, the spark gets a shield and hunts the drones
+break_s = 3.0                # no kick for this long = a break (seconds)
+confirm_kicks = 4            # the kick only counts as back after this many kicks in a row...
+steady = 0.2                 # ...that are evenly spaced (gaps may differ by at most 20%)
+shield_beats = 16            # how long the shield lasts (beats)
+shield_speed = 1.3           # the spark is this much faster while shielded
+shield_color = "#ffe14d"
+
+[layers.converge]
+# Collatz threads: every thread is the path of a number down to 1. From the bright point outwards,
+# each step bends one way if the number is even and the other way if it is odd. On each kick the
+# bend angles change, so all threads swing and curl together; dots flow along them into the point.
+paths = 700                  # how many threads
+max_n = 20000                # threads are picked from the numbers 2 .. max_n
+max_steps = 170              # longest thread (steps)
+seed = 1                     # a different seed picks different numbers (a different tree)
+even_angle = 0.11            # bend per even step (radians)
+odd_angle = 0.2              # bend per odd step (radians)
+variation = 0.45             # how much the angles change on each kick (0 = never)
+change_every_kicks = 1       # change the angles every N kicks (0 = never)
+flip_every_kicks = 4         # every N changes, curl the other way (the tree unfurls and turns over; 0 = never)
+rotate = 0.35                # how far the whole tree may turn on each change (radians)
+morph_s = 0.18               # how fast the threads swing to the new shape (seconds)
+bass_curl = 0.12             # the bass curls the threads a little more
+sway = 1.0                   # slow wave through the threads with the bass (0 = still)
+vibrate = 1.0                # each colour vibrates with its own band, like a plucked string (0 = off)
+fit = 0.84                   # how much of the screen the tree fills
+fit_s = 0.25                 # how smoothly the view follows the tree
+release = 0.15
+line_brightness = 0.5
+trunk = 1.0                  # how much brighter the shared trunk is than the single threads
+dots = 900                   # dots flowing into the point
+dot_speed = 12.0             # steps per second when quiet
+dot_boost = 70.0             # extra speed from each colour's frequency band
+kick_boost = 60.0            # extra speed on each kick
+dot_brightness = 1.0
+dot_size = 1.6
+root_glow = 1.0              # the point: glow, size, colour
+root_size = 1.2
+root_color = "#ffc24a"
+exposure = 1.0
+colors = ["#ff3df0", "#8a3dff", "#2f5bff", "#1fd2ff", "#3dff6a", "#e9ff3d", "#ffb52e", "#ff6a2e"]   # along the bundle ([] = scene palette)
+
+[layers.tendrils]            # long flowing strands growing out of a shape (the "strands" scenes)
+count = 560                  # number of strands
+steps = 56                   # points per strand (more = longer, smoother)
+formations = ["core", "shell", "ring", "line", "column", "cross", "spiral", "torus", "helix", "rose", "knot", "atom", "saturn", "cube", "star", "wave", "lissajous", "cone", "twin", "galaxy", "petals", "grid", "dna", "seed"]
+                             # seed shapes: core shell ring line column cross spiral torus helix rose knot atom
+                             # saturn cube star wave lissajous cone twin galaxy petals grid dna seed.
+                             # All are used once (in random order) before any repeats; list one twice to see it more
+change_every_kicks = 1       # new seed shape + new angle every N kicks
+jump = true                  # new random orientation and camera angle on each change
+reach = 3.2                  # how far strands shoot out on a hit
+core = 0.15                  # size of the core
+radial = 1.15                # outward push (higher = straighter rays)
+curl = 1.6                   # waviness from the flow field (higher = curlier)
+spread = 1.2                 # how differently each strand bends
+flow_scale = 1.6             # size of the swirls
+speed = 2.0                  # how fast the strands writhe
+twist = 0.8                  # swirl around the middle, driven by the mids
+react = 1.0                  # how strongly it follows the music (0 = calm, 2 = wild)
+release = 0.15               # how fast reactions fall back (seconds)
+gate = 0.6                   # 0 = always lit, 1 = only lit on hits (dark in between)
+gate_release = 0.3           # how fast it fades after a hit (seconds)
+rest_reach = 0.7             # how long the strands stay between hits (0 = pull right back in, 1 = stay full length)
+hold = 0.6                   # how slowly they pull back after a hit (seconds)
+links = 3                    # threads from each dot to its nearest dots (0 = no threads)
+link_dist = 0.22             # longest thread, as a fraction of the screen
+link_brightness = 1.0
+bridge = true                # on a kick, join the old shape's dots to the new shape's dots
+bridge_s = 0.35              # how long those joining threads take to fade (seconds)
+bridge_every = 2             # join every Nth dot (1 = all, more = fewer threads)
+bridge_brightness = 1.2
+bass_gate = 0.6              # how much the bass (besides kicks) lights it up
+orbit = 0.02                 # camera orbit (turns per second)
+tilt = 0.3
+size = 1.25
+brightness = 5.0
+exposure = 1.4
+fade = 1.0                   # how fast strands fade towards their tips
+smooth = 2                   # line smoothness (samples per step)
+head_size = 2.0              # glowing dots at the strand roots
+head_every = 6               # one glowing root dot per N strands
+
+[layers.filaments]           # 3D particle strands: swirling flow + shapes that change on the beat
+count = 24000                # number of particles (more = denser strands, slower)
+formations = ["bloom", "swarm", "nebula", "bloom", "vortex", "sphere", "bloom", "ring", "swarm", "knot"]
+                             # organic: bloom (core + tendrils), swarm (living cloud), nebula
+                             # geometric: sphere ring column band grid helix knot vortex burst
 [layers.genesis]             # the sacred-geometry journey: one piece that keeps evolving
 size = 0.09                  # circle radius (part of the screen); the full figure is ~5x this
 speed = 1.0                  # 2 = journey goes twice as fast, 0.5 = half as fast

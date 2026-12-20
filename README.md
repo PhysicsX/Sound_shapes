@@ -33,6 +33,128 @@ pip install -r requirements.txt
 even if your computer can't draw it in real time. `--record` / **V** captures what's on
 screen in real time, together with the incoming sound.
 
+## Strands (tendrils) - like the BOHM visuals
+
+Hundreds of long, wavy white strands shooting out of a shape on every hit, then settling back to a
+calmer, dimmer state until the next one. Each kick picks a new seed shape (24 of them: rings, knots, cubes, galaxies, DNA...), throws the camera to a new angle, and the strands grow outwards along a flowing 3D field.
+The bass sets how far they reach and how bright they are.
+
+```
+python sound_shapes.py --scenes strands --file song.wav --render out.mp4 --size 1080x1130 --fps 30
+```
+
+Scenes: `strands` (white), `strands_gold`, `strands_kaleido`. Tune it in `[layers.tendrils]`:
+- `gate` - 1 = dark between hits, 0 = always lit; `gate_release` - how fast it fades after a hit
+- `rest_reach` - how long strands stay between hits (0 = pull right in, 1 = full length); `hold` - how slowly they pull back
+- `formations` - seed shapes, 24 of them: core shell ring line column cross spiral torus helix rose knot
+  atom saturn cube star wave lissajous cone twin galaxy petals grid dna seed. Every shape is used once
+  (in random order) before any repeats, and each gets new random proportions every time it appears.
+  List one twice to see it more; `change_every_kicks`
+- `links`, `link_dist` - threads joining each dot to its nearest dots; `bridge`, `bridge_s` - threads
+  joining the old shape's dots to the new shape's on each kick
+- `reach` (length), `curl` (how wavy), `count`, `size`, `brightness`, `exposure`
+
+## Heart
+
+`--scenes heart`: a heart of glowing dots - along its outline and on smaller hearts inside it -
+joined by thin threads, with strands growing out of them. It thumps on every kick and swings
+120 degrees left and right instead of spinning round. Tune it on the scene's `tendrils = { ... }`
+line: `beat` (how hard it thumps), `swing` (degrees), `swing_s` (seconds per swing, or
+`swing_bars` to follow the tempo), `links` / `link_dist` (threads between the dots).
+
+There is also a solid 3D version: set `formations = ["heart3d"]` and add `dots = 5000` (dots
+filling it) and `outline = 160` (bright dots along its edge).
+
+## Balls
+
+`--scenes balls`: every kick drops in a new small metallic ball (chrome, gold, copper...). They bounce off the walls and off each
+other, and on every kick all of them pop bigger and shrink back, and get a little shove. Up to 50
+balls; after that, on each kick the oldest bursts into shards as the new one grows in. Tune it in `[layers.balls]`: `max_balls`, `size`, `pop`
+(how big the pop is), `pop_release`, `gravity` (0 = float), `bounce`, `kick_push`, `collide`, colours.
+
+`--scenes balls_techno`: the darker club version. Chrome and gunmetal balls (with the odd red one)
+float in space instead of bouncing around; every kick fires a shockwave from the middle that pushes
+them all outwards (harder with more bass) and they drift back in between kicks, like breathing, new balls are born in the centre, nearby balls are joined
+by thin lines into a moving network, the hats make them flicker, and each kick gives a short strobe.
+Its settings are on the scene's `balls = { ... }` line: `shock`, `center_pull`, `links`, `flicker`, `strobe`, `spawn`.
+
+## Signal
+
+`--scenes signal`: a multi-band oscilloscope. The sound is split into six frequency bands - sub, kick,
+bass, mids, presence, hats - and each is drawn as its own waveform in its own colour, lows at the
+bottom and highs at the top. Each lane shows a few cycles of its own frequencies (the sub as slow wide
+waves, the hats as fast tight ones) and is triggered like a real scope so it stands still. The wave
+heights are scaled to the height of the video, so it fills the frame at any size. Lanes light up when
+their band is busy, and lines thicken on each kick. Tune it in `[layers.signal]`: `bands` (ranges,
+colours, `window_ms`, optional `gain`), `mode` ("stack" or "overlay"), `fill`, `width`, `labels`.
+
+`--scenes signal_techno`: the frequency-domain version. The spectrum goes once around a ring: lows at
+the top, clockwise through the mids to the highs and back to the top, coloured red (sub) to purple
+(hats). Peaks point outwards (and a little inwards), jump up at once and fall back smoothly; on each
+kick the ring pulses bigger and flashes. Sizes scale with the video. Tune it in `[layers.ridges]`:
+`radius`, `circle_height`, `inward`, `spin`, `fall`, `fill`, `range_db`, `contrast`, `tilt`, `strobe`,
+colours. Other looks, on the scene's `ridges = { ... }` line: `mirror = true` (both halves of the
+ring the same), `mode = "flat"` (one 2D line), `mode = "landscape"` (3D, older lines scroll back).
+
+## Black hole
+
+`--scenes blackhole`: a real black hole, ray traced with general relativity (a non-spinning,
+Schwarzschild black hole). Every pixel follows its light ray through curved space-time, so you get
+the real image: the black shadow, the far side of the accretion disk bent up over the top and down
+under the bottom, the thin photon ring, the side of the disk coming towards you brighter and bluer
+(Doppler beaming), gravitational redshift, and background stars lensed around it. Hot spots of gas orbit in
+the disk at the real orbital speed for their radius (inner ones much faster), are bent over the top
+and under the bottom when they pass behind the hole, and flare as they swing towards you and dim as
+they move away (Doppler beaming). The disk itself shows the music in its own
+fire colours: the frequencies are rings across the disk (lows near the hole, hats at the edge) and
+each ring glows brighter as its band plays - bent by gravity like the rest of the disk
+(`spectrum_color = 1` paints the rings in rainbow colours instead). The black hole's inner circle - the edge of the shadow and the
+photon ring - moves with the frequencies: around the circle each direction follows one band (lows at
+the top, clockwise to the highs) and the edge bulges where that band is loud, pulsing on each kick.
+The bass heats the disk, every kick flares it, the hats make it sparkle. The light paths are
+worked out once for each video size (about a second), then every frame is quick. Tune it in
+`[layers.blackhole]`: `inclination` (viewing angle), `view` (zoom), `r_out` (disk size), `direction`,
+`flow`, `clumps`, `spot_brightness`, `bass_heat`, `kick_flare`, `sparkle`, `exposure`, `res` (sharpness), and for the colours
+`spectrum`, `edge` / `edge_amount` / `edge_kick` / `edge_width` (the moving inner circle), `ring` /
+`ring_width` (the glowing rim on it), `spectrum_map`
+("angle" or "radius"), `spectrum_color`, `spectrum_gain`, `colors`.
+
+## Arcade
+
+`--scenes arcade`: a retro neon maze-chase that plays itself to the music. A glowing spark runs the
+maze eating pellets; four drones chase it, each moving with its own band (kick, bass, mids, hats), so
+a drone only hunts while its part of the track is playing. Clear the maze and a new level starts. On every kick the whole game hops and the walls blink, and every 16
+kicks the walls change colour. When the kick stops for a while (a break) and then comes back,
+the spark gets a shield and hunts the drones down - but only once the kick is really back: it waits
+for 4 kicks in a row, evenly spaced, so a single hit or a fill doesn't set it off (`break_s`,
+`confirm_kicks`, `steady`, `shield_beats`). Tune it in `[layers.maze]`: `jump`, `hop`, `blink` (beat effects),
+`hero_speed`, `drone_speed`, `drone_bands`, `cols` (maze size), colours, `hud`, `orbs` (power orbs in
+the corners, off by default). Every run is
+different: new mazes (`seed = 0`) and new chases. To repeat a run exactly, render with `--seed N`
+(it also prints the maze seed it used).
+
+## Collatz threads
+
+`--scenes collatz`: hundreds of coloured threads bundling into one glowing point, like the Collatz
+tree. Every thread is the path of a number down to 1: from the point outwards each step bends one way
+if the number is even and the other way if it is odd. Because all threads follow the same rule, they
+swing and curl together: on every kick the two bend angles change (the whole bundle moves to a new
+shape), and every 4th change it curls the other way - the tree unfurls and turns over. Glowing dots
+flow along the threads into the point; each colour group of threads listens to one frequency band
+(bass, mids, hats...), and all dots rush in on a kick. Tune it in `[layers.converge]`:
+- `even_angle`, `odd_angle` (the bends), `variation` (how much they change per kick),
+  `change_every_kicks`, `flip_every_kicks`, `rotate`, `morph_s` (how fast it swings)
+- `paths`, `max_n`, `max_steps`, `seed` (which numbers - a different tree)
+- `sway` (slow wave through the threads with the bass), `vibrate` (each colour shimmers with its band)
+- `dots`, `dot_speed`, `dot_boost` (frequency), `kick_boost`, `dot_brightness`
+- `colors` (gradient along the bundle), `root_color`, `root_glow`, `line_brightness`
+
+## Particle swarm (filaments)
+
+Thousands of particles swirling through a flowing field and snapping into shapes on the beat
+(nebula, sphere, ring, helix, knot, vortex...). Scene: `strands_shapes`. Tune it in
+`[layers.filaments]`.
+
 ## The sacred-geometry journey (genesis)
 
 One continuous piece instead of separate scenes - every stage grows out of the one before:
@@ -69,8 +191,28 @@ palette, layers, shapes, mirror/kaleidoscope, feedback and glow. Enabled by defa
 | warp | infinite zoom tunnel with particles rushing past |
 | spectral | spectrum ring and waveform sinking away |
 
-Switched off (set `enabled = true` to use them): the hypnotic scenes **hypno, vortex, moire,
-abyss, lotus, hypnoprism** and the simple-shape scenes nebula, embers, circuit.
+Switched off by default, so they don't come up in the automatic rotation. Pick them with
+`--scenes name` (e.g. `--scenes heart` or `--scenes arcade,collatz`), or set `enabled = true`:
+
+| Scene | What you see |
+|---|---|
+| strands | long white strands shooting out of 24 changing shapes on every kick, joined by threads |
+| strands_gold | the same in gold |
+| strands_kaleido | the same through a kaleidoscope |
+| strands_shapes | thousands of particles swirling into geometric shapes on the beat |
+| heart | a heart of glowing dots with strands, thumping on kicks, swinging 120 degrees |
+| collatz | rainbow Collatz threads swinging together on each kick, dots flowing into one point |
+| balls | a new bouncing ball on every kick; all of them pop bigger with each kick |
+| balls_techno | dark chrome balls floating in space: kick shockwaves, network lines, strobe |
+| signal | multi-band oscilloscope: every frequency band its own coloured waveform |
+| signal_techno | the spectrum around a ring, lows at the top, pulsing on each kick |
+| blackhole | a real ray-traced black hole (general relativity); its disk glows in the colours of the frequencies |
+| arcade | retro neon maze-chase playing itself to the music, hopping and blinking on the beat |
+| genesis | the sacred-geometry journey (see below) |
+| hypno, vortex, moire, abyss, lotus, hypnoprism | hypnotic spirals, rings and tunnels |
+| nebula, embers, circuit | the first, simple-shape scenes |
+
+`--list-scenes` prints every scene and whether it's on or off.
 
 **Hypnotic motion** (in `[post]`, off by default, per scene too): `breathe` (smooth zoom locked
 to the beat), `swirl` (vortex warp), `kick_zoom`, and `[scenes] crossfade_s` for dissolves.
@@ -78,7 +220,9 @@ to the beat), `swirl` (vortex warp), `kick_zoom`, and `[scenes] crossfade_s` for
 **Layers** (combine any in a scene): `spiral` (hypnotic spiral), `rings` (endless rings +
 moire), `solids` (3D polyhedra), `spiro` (spirographs),
 `sacred` (Flower of Life / Metatron), `fractal` (whirl spirals), `mandala`, `particles`,
-`constellation`, `waveform`, `tunnel`, `spectrum`, `grid`, `shapes`, `glitch`.
+`constellation`, `waveform`, `tunnel`, `spectrum`, `grid`, `shapes`, `glitch`, `tendrils`
+(strands), `filaments` (particle swarm), `converge` (Collatz threads), `maze` (arcade game), `balls`, `signal`, `ridges`, `blackhole`,
+`genesis`.
 
 **Colours:** scenes use natural, cinematic palettes (gold_leaf, silver, copper, ocean, moss,
 ember, film, ink, aurora) and film-style grading in `[post]`: `saturation`, `filmic`

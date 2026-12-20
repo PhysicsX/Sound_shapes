@@ -23,6 +23,7 @@ import argparse
 import colorsys
 import copy
 import math
+from collections import deque
 import os
 import queue
 import random
@@ -49,7 +50,7 @@ MIRRORS = ["none", "horizontal", "vertical", "quad", "kaleido"]
 POSITIONS = ["random", "center", "grid", "radial"]
 FORMATIONS = ["single", "ring", "line", "burst"]
 LAYERS = ["shapes", "tunnel", "spectrum", "grid", "glitch", "mandala", "waveform", "particles", "constellation",
-          "solids", "spiro", "sacred", "fractal", "spiral", "rings", "genesis"]
+          "solids", "spiro", "sacred", "fractal", "spiral", "rings", "genesis", "filaments", "tendrils", "converge", "maze", "balls", "signal", "ridges", "blackhole"]
 
 # --------------------------------------------------------------- defaults
 DEFAULTS = {
@@ -100,6 +101,73 @@ DEFAULTS = {
         "spiro": {"curves": 3, "radius": 0.42, "points": 900, "react": 0.6, "spin": 0.03,
                   "change_every_kicks": 16, "width": 1},
         "sacred": {"rings": 2, "radius": 0.1, "metatron": True, "spin": 0.02, "kick_pulse": 0.06},
+        "filaments": {"count": 9000, "formations": ["bloom", "swarm", "nebula", "bloom", "vortex", "sphere",
+                                                      "bloom", "ring", "swarm", "knot"],
+                      "change_every_kicks": 1, "jump": True, "gate": 0.75, "gate_release": 0.22,
+                      "tail_s": 0.4, "react": 1.0, "release": 0.15, "pulse": 0.35, "twist": 1.2,
+                      "warp": 0.12, "flash": 0.9, "flow": 0.25, "flow_scale": 1.6, "flow_speed": 0.35,
+                      "spring": 8.0, "damping": 3.0, "kick_push": 0.45, "sparkle": 0.3, "orbit": 0.025,
+                      "tilt": 0.35, "size": 0.85, "brightness": 0.8, "exposure": 0.2, "streak": 3,
+                      "stream": 0.08,
+                      "head_size": 1.5},
+        "blackhole": {"inclination": 82, "view": 18, "r_in": 6, "r_out": 14, "shift": 0.0, "direction": 1,
+                      "stars": 9000, "star_brightness": 2.5, "flow": 45, "clumps": 1.0, "spot_brightness": 1.2, "brightness": 1.0, "bass_heat": 0.7,
+                      "kick_flare": 0.9, "sparkle": 1.5, "exposure": 1.8, "res": 0.5,
+                      "edge": False, "edge_amount": 0.35, "edge_kick": 0.08, "edge_width": 0.3, "ring": 0.0,
+                      "ring_width": 0.025, "ring_color": "#ffd9a8",
+                      "inner": False, "inner_colors": ["#8a1a00", "#ff5a0a", "#ffa030", "#ffe2a0", "#fff6e6", "#ffa030"],
+                      "inner_fill": 0.45, "inner_radius": 0.97, "inner_height": 0.45, "inner_brightness": 1.0,
+                      "spectrum": False, "spectrum_map": "angle", "spectrum_angle": 90.0, "spectrum_color": 0.85,
+                      "spectrum_base": 0.25, "spectrum_gain": 1.6, "bins": 64, "low": 30, "high": 16000,
+                      "range_db": 42, "contrast": 1.3, "tilt": 2.0, "fall": 0.15,
+                      "colors": ["#ff2d55", "#ff8a1f", "#ffd60a", "#3dff8a", "#2fd5ff", "#b56bff"]},
+        "ridges": {"mode": "landscape", "radius": 0.24, "circle_height": 0.2, "inward": 0.25, "spin": 0.0,
+                   "fall": 0.12, "flat_height": 0.4, "side": 0.03, "vmirror": True,
+                   "fill": 0.25, "bins": 72, "low": 30, "high": 16000, "rows": 46, "rate": 24, "mirror": True,
+                   "range_db": 42, "release_db": 12, "contrast": 1.4, "tilt": 2.0, "height": 0.22,
+                   "bottom": 0.1, "horizon": 0.22, "front_width": 0.96, "back_width": 0.45, "width": 2.0,
+                   "kick_lift": 0.03, "brightness": 1.0, "strobe": 0.12,
+                   "colors": ["#ff2d55", "#ff8a1f", "#ffd60a", "#3dff8a", "#2fd5ff", "#b56bff"]},
+        "signal": {"mode": "stack", "fill": 0.9, "margin": 0.04, "side": 0.03, "release": 0.8, "floor": 0.04, "compress": 0.55,
+                   "width": 2.0, "kick_width": 1.0, "brightness": 1.0, "baseline": True, "labels": False,
+                   "bands": [{"name": "sub", "low": 25, "high": 60, "window_ms": 120, "color": "#ff2d55"},
+                             {"name": "kick", "low": 60, "high": 130, "window_ms": 70, "color": "#ff8a1f"},
+                             {"name": "bass", "low": 130, "high": 350, "window_ms": 35, "color": "#ffd60a"},
+                             {"name": "mid", "low": 350, "high": 1500, "window_ms": 12, "color": "#3dff8a"},
+                             {"name": "presence", "low": 1500, "high": 5000, "window_ms": 4, "color": "#2fd5ff"},
+                             {"name": "hats", "low": 5000, "high": 16000, "window_ms": 1.6, "color": "#b56bff"}]},
+        "balls": {"max_balls": 50, "size": 0.02, "size_variety": 0.5, "speed": 0.6, "gravity": 0.35,
+                  "bounce": 0.92, "drag": 0.05, "kick_push": 0.15, "pop": 0.6, "pop_release": 0.16, "collide": True,
+                  "wall_flash": True, "brightness": 1.0, "spawn": "random", "shock": 0.0, "center_pull": 0.0, "min_speed": 0.0,
+                  "links": 0.0, "link_dist": 0.15, "link_color": "#9aa4b4", "flicker": 0.0, "strobe": 0.0,
+                  "colors": ["#d8dde6", "#e8b84a", "#c87a4a", "#a8743a", "#e2a49a", "#7d8796", "#f2e6c8"]},
+        "maze": {"cols": 13, "seed": 0, "loops": 0.04, "hero_speed": 5.0, "drone_speed": 4.0,
+                 "drone_wander": 0.15, "drone_bands": [1, 2, 4, 6], "power_s": 5.0, "trail": 10,
+                 "jump": 0.03, "hop": 0.12, "blink": 0.9, "beat_release": 0.14, "flip_every_beats": 16,
+                 "wall_color": "#d02bff", "wall_color2": "#1fd2ff", "wall_brightness": 0.8,
+                 "pellet_color": "#ffd9a0", "hero_color": "#7dfff0",
+                 "drone_colors": ["#ff3b5c", "#3dff8a", "#ffb02e", "#4d8dff"], "hud": True, "hud_color": "#ffffff",
+                 "orbs": False, "shield": True, "break_s": 3.0, "confirm_kicks": 4, "steady": 0.2, "shield_beats": 16,
+                 "shield_speed": 1.3, "shield_color": "#ffe14d"},
+        "converge": {"paths": 700, "max_n": 20000, "max_steps": 170, "seed": 1, "even_angle": 0.11,
+                     "odd_angle": 0.2, "variation": 0.45, "change_every_kicks": 1, "flip_every_kicks": 4,
+                     "rotate": 0.35, "morph_s": 0.18, "bass_curl": 0.12, "sway": 1.0, "vibrate": 1.0, "fit": 0.84, "fit_s": 0.25,
+                     "release": 0.15, "line_brightness": 0.5, "trunk": 1.0, "dots": 900, "dot_speed": 12.0,
+                     "dot_boost": 70.0, "kick_boost": 60.0, "dot_brightness": 1.0, "dot_size": 1.6,
+                     "root_glow": 1.0, "root_size": 1.2, "root_color": "#ffc24a", "exposure": 1.0,
+                     "colors": ["#ff3df0", "#8a3dff", "#2f5bff", "#1fd2ff", "#3dff6a", "#e9ff3d", "#ffb52e",
+                                "#ff6a2e"]},
+        "tendrils": {"count": 560, "steps": 56, "spread": 1.2, "bass_gate": 0.6,
+                     "formations": ["core", "shell", "ring", "line", "column", "cross", "spiral", "torus", "helix", "rose", "knot", "atom", "saturn", "cube", "star", "wave", "lissajous", "cone", "twin", "galaxy", "petals", "grid", "dna", "seed"],
+                     "change_every_kicks": 1, "jump": True, "reach": 3.2, "core": 0.15, "radial": 1.15,
+                     "curl": 1.6, "flow_scale": 1.6, "speed": 2.0, "twist": 0.8, "react": 1.0, "release": 0.15,
+                     "gate": 0.6, "gate_release": 0.3, "rest_reach": 0.7, "hold": 0.6, "beat": 0.0, "swing": 0, "swing_s": 8.0, "swing_bars": 0,
+                     "dots": 0, "dot_shell": 0.4, "outline": 140, "outline_brightness": 2.0, "outline_size": 3.0,
+                     "outline_line": 1.5, "dot_brightness": 0.5, "ripple": 0.0, "ripple_speed": 2.5, "sparkle": 1.5, "links": 3, "link_dist": 0.22,
+                     "link_brightness": 1.0, "bridge": True, "bridge_s": 0.35, "bridge_every": 2,
+                     "bridge_brightness": 1.2, "orbit": 0.02, "tilt": 0.3, "size": 1.25,
+                     "brightness": 5.0, "exposure": 1.4, "fade": 1.0, "smooth": 2, "head_size": 2.0,
+                     "head_every": 6},
         "genesis": {"size": 0.09, "speed": 1.0, "spin2d": 0.008, "spin3d": 0.05, "camera": True,
                     "camera_zoom": [3.2, 2.8, 2.3, 1.9, 1.5, 1.15, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0],
                     "palettes": ["gold_leaf", "silver", "copper", "ocean"],
@@ -127,7 +195,7 @@ FALLBACK_BANDS = [
     {"name": "high", "low": 2500, "high": 16000, "shapes": ["star", "spark"], "hue": 0.7,
      "size": [10, 35], "rate": 6},
 ]
-SCENE_KEYS = set(DEFAULTS["visual"]) | set(DEFAULTS["post"]) | {"name", "enabled"}
+SCENE_KEYS = set(DEFAULTS["visual"]) | set(DEFAULTS["post"]) | set(DEFAULTS["layers"]) | {"name", "enabled"}
 
 
 def deep_merge(base, over):
@@ -164,6 +232,13 @@ def load_config(path):
             hex_rgb(c)
     for sc in cfg["scenes"]["list"]:
         bad = set(sc) - SCENE_KEYS
+        for lk in set(sc) & set(DEFAULTS["layers"]):
+            if not isinstance(sc[lk], dict):
+                raise ValueError(f"scene '{sc.get('name', '?')}': {lk} must be a table, e.g. {lk} = {{ ... }}")
+            if lk == "filaments":
+                bf = [x for x in sc[lk].get("formations", []) if x not in FIL_FORMS]
+                if bf:
+                    raise ValueError(f"scene '{sc.get('name', '?')}': unknown filament formation(s) {bf}")
         if bad:
             raise ValueError(f"scene '{sc.get('name', '?')}': unknown setting(s) {sorted(bad)}")
         badl = [x for x in sc.get("layers", []) if x not in LAYERS]
@@ -194,6 +269,12 @@ def load_config(path):
         for key in ("style", "blend"):
             if key in sc and sc[key] not in (("thin", "bold") if key == "style" else ("light", "add", "normal")):
                 raise ValueError(f"scene '{sc.get('name', '?')}': bad {key} '{sc[key]}'")
+    bt = [x for x in cfg["layers"]["tendrils"]["formations"] if x not in TEN_FORMS]
+    if bt:
+        raise ValueError(f"[layers.tendrils] unknown formation(s) {bt}; use {TEN_FORMS}")
+    bf = [x for x in cfg["layers"]["filaments"]["formations"] if x not in FIL_FORMS]
+    if bf:
+        raise ValueError(f"[layers.filaments] unknown formation(s) {bf}; use {FIL_FORMS}")
     gp = [x for x in cfg["layers"]["genesis"]["palettes"] if x not in cfg["palettes"]]
     if gp:
         raise ValueError(f"[layers.genesis] unknown palette(s) {gp}")
@@ -1507,6 +1588,2390 @@ class Rings:
                 pygame.gfxdraw.aacircle(surf, int(cx), int(cy), int(r), col)
 
 
+# ------------------------------------------------ filaments: 3D particle strands
+FIL_FORMS = ["bloom", "swarm", "nebula", "sphere", "ring", "column", "band", "grid", "helix", "knot", "vortex", "burst"]
+
+
+class Filaments:
+    """Tens of thousands of particles in 3D, swirling through a curl-noise flow and snapping into
+    shapes (sphere, ring, column, band, grid, helix, knot, vortex ...) on the beat. Each particle
+    leaves a short streak; the canvas trails turn them into long glowing strands."""
+
+    def __init__(self):
+        self.n = 0
+        self.form = "nebula"
+        self.kicks = 0
+        self.t = 0.0
+        self.yaw = 0.0
+        self.bass = 0.0
+        self.prev = None
+        self.size = None
+        self.drift = 0.0
+        self.env = np.zeros(4, np.float32)   # fast envelopes: low, mid, high, overall
+        self.kenv = 0.0                      # flash on each kick, fades fast
+        self.form_rot = np.eye(3, dtype=np.float32)
+        self.pitch_off = 0.0
+        self.hist = []                       # recent screen positions -> long thin tails
+
+    def reset(self, n):
+        rng = np.random.default_rng(7)
+        self.n = n
+        self.u = rng.random((n, 3)).astype(np.float32)
+        d = rng.normal(size=(n, 3)).astype(np.float32)
+        d /= np.linalg.norm(d, axis=1, keepdims=True) + 1e-6
+        self.pos = d * (0.3 + 0.7 * rng.random((n, 1)).astype(np.float32))
+        self.vel = np.zeros((n, 3), np.float32)
+        self.dir = d
+        self.head = (np.arange(n) % 50) == 0
+        self.prev = None
+        self.hist = []
+
+    # ---- shapes the particles are pulled towards
+    def target(self, form):
+        # u1 slowly travels along the shape, so particles stream around it (-> long strands)
+        u1 = (self.u[:, 0] + self.drift * (0.6 + 0.8 * self.u[:, 2])) % 1.0
+        u2, u3 = self.u[:, 1], self.u[:, 2]
+        tau = 2 * np.pi
+        if form == "sphere":
+            th, z = tau * u1, 2 * u2 - 1
+            r = 0.85 + 0.12 * u3
+            s = np.sqrt(1 - z * z)
+            return np.stack([s * np.cos(th) * r, z * r, s * np.sin(th) * r], 1)
+        if form == "ring":
+            th = tau * u1
+            r = 0.95 + 0.05 * (u2 - 0.5)
+            return np.stack([r * np.cos(th), 0.04 * (u3 - 0.5), r * np.sin(th)], 1)
+        if form == "column":      # glowing ring on top of a cylinder of strands
+            th = tau * u1
+            top = u3 < 0.3
+            y = np.where(top, 0.62 + 0.02 * (u2 - 0.5), (u2 - 0.5) * 1.1)
+            r = np.where(top, 0.62, 0.5)
+            return np.stack([r * np.cos(th), y, r * np.sin(th)], 1)
+        if form == "band":
+            x = (u1 * 2 - 1) * 1.7
+            return np.stack([x, 0.06 * (u2 - 0.5) + 0.04 * np.sin(x * 5), (u3 - 0.5) * 0.7], 1)
+        if form == "grid":
+            g = np.stack([np.round((u1 * 2 - 1) * 6) / 6 * 1.3, np.round((u2 * 2 - 1) * 3) / 3 * 0.55,
+                          np.round((u3 * 2 - 1) * 3) / 3 * 0.55], 1)
+            return g + 0.015 * (self.u - 0.5)
+        if form == "helix":       # double helix
+            t = u1
+            a = t * tau * 3 + np.where(u2 > 0.5, np.pi, 0)
+            return np.stack([0.45 * np.cos(a), (t - 0.5) * 1.8, 0.45 * np.sin(a)], 1) + 0.03 * (self.u - 0.5)
+        if form == "knot":        # (2,3) torus knot
+            t = tau * u1
+            r = 0.55 + 0.25 * np.cos(3 * t)
+            return np.stack([r * np.cos(2 * t), 0.3 * np.sin(3 * t), r * np.sin(2 * t)], 1) + 0.04 * (self.u - 0.5)
+        if form == "vortex":      # flat spiral galaxy
+            r = np.sqrt(u1) * 1.15
+            th = tau * u2 + r * 7
+            return np.stack([r * np.cos(th), (u3 - 0.5) * 0.12 * (1.2 - r), r * np.sin(th)], 1)
+        if form == "burst":
+            return self.dir * (1.3 + 0.6 * u1[:, None])
+        if form == "bloom":       # bright core with tendrils that reach further when it's loud
+            reach = 0.5 + 1.1 * self.env[3]
+            r = 0.08 + reach * u2 ** 2.2
+            wob = 0.25 * np.sin(u3 * 9 + self.t * 2)
+            a = wob * r
+            d = self.dir
+            rot = np.stack([np.cos(a) * d[:, 0] - np.sin(a) * d[:, 2], d[:, 1], np.sin(a) * d[:, 0] + np.cos(a) * d[:, 2]], 1)
+            return rot * r[:, None]
+        if form == "swarm":       # no shape: a living cloud, held together loosely
+            return self.pos * 0.55
+        # nebula: dense core + long tendrils reaching outwards, stirred by the flow
+        r = 0.12 + 1.25 * u2 ** 3
+        a = tau * u1
+        d = self.dir
+        twist = np.stack([np.cos(a) * d[:, 0] - np.sin(a) * d[:, 2], d[:, 1], np.sin(a) * d[:, 0] + np.cos(a) * d[:, 2]], 1)
+        return twist * r[:, None]
+
+    def kick(self, cfg):
+        c = cfg["layers"]["filaments"]
+        if not self.n:
+            return
+        self.kicks += 1
+        push = float(c["kick_push"]) * (1 + float(c["react"]))
+        d = self.pos / (np.linalg.norm(self.pos, axis=1, keepdims=True) + 1e-3)
+        self.vel += d * push * (0.4 + 0.6 * self.u[:, :1])
+        self.kenv = 1.0
+        every = int(c["change_every_kicks"])
+        forms = [f for f in c["formations"] if f in FIL_FORMS] or ["nebula"]
+        if every and self.kicks % every == 0 and len(forms) > 1:
+            self.form = random.choice([f for f in forms if f != self.form])
+            self.vel += d * push        # extra burst when the shape changes
+            if c["jump"]:               # new orientation + camera angle: every hit looks different
+                q = np.random.normal(size=4)
+                q /= np.linalg.norm(q)
+                w, x, y, z = q
+                self.form_rot = np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
+                                          [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+                                          [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]],
+                                         np.float32)
+                self.yaw += random.uniform(0.6, 2.5) * random.choice([-1, 1])
+                self.pitch_off = random.uniform(-0.5, 0.5)
+
+    def draw(self, surf, cfg, energies, colors, dt, level, t):
+        c = cfg["layers"]["filaments"]
+        W, H = surf.get_size()
+        n = int(c["count"])
+        if self.n != n:
+            self.reset(n)
+        if self.size != (W, H):
+            self.prev, self.size = None, (W, H)
+            self.hist = []
+        dt = min(dt, 1 / 20)
+        nb = len(energies)
+        bass = float(energies[min(1, nb - 1)]) if nb else level
+        mid = float(np.mean(energies[2:5])) if nb > 4 else level
+        high = float(energies[min(5, nb - 1)]) if nb else level
+        k = math.exp(-dt / 0.3)
+        self.bass = self.bass * k + bass * (1 - k)
+        # fast envelopes: jump up instantly, fall back within ~0.15 s -> the picture follows the sound
+        rel = math.exp(-dt / max(0.02, c["release"]))
+        now = np.array([bass, mid, high, level], np.float32)
+        self.env = np.where(now > self.env, now, self.env * rel)
+        react = float(c["react"])
+        self.t += dt * c["flow_speed"] * (0.5 + level + react * self.env[3])
+        self.drift += dt * c["stream"] * (0.4 + 1.2 * level + react * self.env[1])
+
+        # --- physics: curl-noise flow (swirls, never clumps) + spring to the current shape
+        p = self.pos
+        s = float(c["flow_scale"])
+        x, y, z = p[:, 0] * s, p[:, 1] * s, p[:, 2] * s
+        tt = self.t
+        dAz_dy = -1.1 * np.sin(1.1 * y + 0.3 * tt)
+        dAy_dz = np.cos(z + 0.6 * tt)
+        dAx_dz = -1.3 * np.sin(1.3 * z - 0.5 * tt)
+        dAz_dx = np.cos(x - 0.8 * tt)
+        dAy_dx = -1.2 * np.sin(1.2 * x + 0.4 * tt)
+        dAx_dy = np.cos(y + 0.7 * tt)
+        curl = np.stack([dAz_dy - dAy_dz, dAx_dz - dAz_dx, dAy_dx - dAx_dy], 1)
+        loose = self.form in ("nebula", "swarm")
+        flow = c["flow"] * (0.4 + 1.6 * self.bass + react * 2.5 * self.env[3]) * (2.5 if loose else 1.0)
+        spring = c["spring"] * (0.5 if loose else 1.0)
+        T = self.target(self.form)
+        if c["jump"]:
+            T = T @ self.form_rot.T
+        # the shape itself answers the music: bass swells it, mids twist it, everything warps it
+        T = T * (1 + c["pulse"] * react * self.env[0])
+        tw = c["twist"] * react * (self.env[1] - 0.3)
+        if abs(tw) > 1e-3:
+            ry = T[:, 1] / 1.2
+            ang = tw * ry
+            ca_, sa_ = np.cos(ang), np.sin(ang)
+            T = np.stack([T[:, 0] * ca_ - T[:, 2] * sa_, T[:, 1], T[:, 0] * sa_ + T[:, 2] * ca_], 1)
+        T = T + curl * (c["warp"] * (0.2 + react * self.env[3]))
+        acc = spring * (T - p) + flow * curl - c["damping"] * self.vel
+        if high > 0.05:
+            acc += np.random.standard_normal(p.shape).astype(np.float32) * (c["sparkle"] * high)
+        self.vel += acc.astype(np.float32) * dt
+        self.pos = p + self.vel * dt
+
+        # --- camera: slow orbit with a gentle tilt
+        self.yaw += c["orbit"] * 2 * math.pi * dt * (1 + 3 * react * self.env[1])
+        pitch = c["tilt"] + self.pitch_off + 0.12 * math.sin(t * 0.13) + 0.08 * react * self.env[0]
+        cy_, sy_, cp, sp = math.cos(self.yaw), math.sin(self.yaw), math.cos(pitch), math.sin(pitch)
+        R = (np.array([[1, 0, 0], [0, cp, -sp], [0, sp, cp]], np.float32) @
+             np.array([[cy_, 0, sy_], [0, 1, 0], [-sy_, 0, cy_]], np.float32))
+        q = self.pos @ R.T
+        dist = 3.0
+        zc = np.maximum(q[:, 2] + dist, 0.3)
+        f = dist / zc
+        scale = min(W, H) * 0.42 * c["size"]
+        sx = W / 2 + q[:, 0] * f * scale
+        sy = H / 2 - q[:, 1] * f * scale
+        cur = np.stack([sx, sy], 1)
+        # near = brighter; also keep the look the same at any fps and picture size
+        norm = min(4.0, (dt * 60)) * (min(W, H) / 600.0)
+        swing = 1 + c["flash"] * react * (self.env[3] + 0.6 * self.env[0] - 0.5)
+        # gate: the strands flare up on hits and fall back towards black in between
+        self.kenv *= math.exp(-dt / max(0.03, c["gate_release"]))
+        hit = min(1.0, max(self.kenv, self.env[0] * 1.2, self.env[3] * 0.8))
+        gate = float(c["gate"])
+        vis = (1 - gate) + gate * hit ** 1.3
+        bright = np.clip(f * f, 0.2, 2.0) * c["brightness"] * norm * max(0.25, swing) * vis
+
+        # --- long thin tails: each particle's recent path, fading towards the end
+        WH = W * H
+        K = max(1, int(round(c["tail_s"] / max(dt, 1e-3))))
+        self.hist.append((cur, bright))
+        if len(self.hist) > K + 1:
+            del self.hist[:len(self.hist) - (K + 1)]
+        steps = max(1, int(c["streak"]))
+        a = (np.arange(1, steps + 1, dtype=np.float32) / steps)[:, None]
+        pxs, pys, wts = [], [], []
+        nseg = len(self.hist) - 1
+        jumpmax = (W + H) * 0.25
+        for i in range(nseg):
+            (p0, _), (p1, b1) = self.hist[i], self.hist[i + 1]
+            age = (nseg - 1 - i) / max(1, nseg)                # 0 = newest segment, 1 = oldest
+            fade = (1 - age) ** 1.6
+            ok_seg = np.abs(p1 - p0).sum(1) < jumpmax
+            p0 = np.where(ok_seg[:, None], p0, p1)
+            pxs.append((p0[None, :, 0] + (p1[None, :, 0] - p0[None, :, 0]) * a).astype(np.int32).ravel())
+            pys.append((p0[None, :, 1] + (p1[None, :, 1] - p0[None, :, 1]) * a).astype(np.int32).ravel())
+            wts.append(np.broadcast_to(b1 * (fade / steps), (steps, len(b1))).ravel())
+        if not pxs:
+            pxs, pys, wts = [cur[:, 0].astype(np.int32)], [cur[:, 1].astype(np.int32)], [bright]
+        px, py, wt = np.concatenate(pxs), np.concatenate(pys), np.concatenate(wts)
+        ok = (px >= 0) & (px < W) & (py >= 0) & (py < H)
+        img = np.bincount(py[ok] * W + px[ok], weights=wt[ok], minlength=WH).astype(np.float32)
+        # bright heads leading the strands (small soft dots), also in one go
+        hx, hy = cur[self.head, 0].astype(np.int32), cur[self.head, 1].astype(np.int32)
+        hb = bright[self.head] * 3.5
+        rad = max(1, int(c["head_size"] * min(W, H) / 720))
+        offs = [(ox, oy, 1.0 / (1 + ox * ox + oy * oy)) for ox in range(-rad, rad + 1) for oy in range(-rad, rad + 1)]
+        PX = np.concatenate([hx + ox for ox, oy, w in offs])
+        PY = np.concatenate([hy + oy for ox, oy, w in offs])
+        WT = np.concatenate([hb * w for ox, oy, w in offs])
+        ok = (PX >= 0) & (PX < W) & (PY >= 0) & (PY < H)
+        hi = np.bincount(PY[ok] * W + PX[ok], weights=WT[ok], minlength=WH).astype(np.float32)
+        self.prev = cur
+        if self.size != getattr(self, "_hist_size", None):
+            self._hist_size = self.size
+
+        # --- tone map (soft, never hard-clips) and add onto the layer in the palette colours:
+        # the light becomes an 8-bit image whose palette runs black -> colour 1 -> colour 2,
+        # and pygame blends it in natively (much faster than per-pixel numpy work)
+        lum = img + hi
+        lum *= np.float32(c["exposure"])
+        lum /= 1 + lum
+        g = (lum * 255).astype(np.uint8).reshape(H, W)
+        key = (tuple(colors[0]), tuple(colors[1 % len(colors)]))
+        if getattr(self, "_pal_key", None) != key:
+            ca, cb = np.array(key[0], float), np.array(key[1], float)
+            pal = []
+            for i in range(256):
+                v = i / 255
+                rgb = ca * (v / 0.75) if v < 0.75 else ca + (cb - ca) * ((v - 0.75) / 0.25)
+                pal.append(tuple(int(max(0, min(255, x))) for x in rgb))
+            self._pal, self._pal_key = pal, key
+        light = pygame.image.frombuffer(g, (W, H), "P")
+        light.set_palette(self._pal)
+        surf.blit(light, (0, 0), special_flags=pygame.BLEND_RGB_MAX)
+
+
+def safe_line(surf, col, a, b, width=1):
+    """pygame.draw.line, clipped to the surface first: thick lines that run partly off-screen can
+    otherwise come out as long spikes across the picture."""
+    seg = surf.get_rect().clipline(a, b)
+    if seg:
+        pygame.draw.line(surf, col, seg[0], seg[1], width)
+
+
+# ------------------------------------------------ balls: a new bouncing ball on every kick
+class Balls:
+    """Every kick drops in a new ball. The balls bounce off the walls and off each other, and all of
+    them swell and shrink back (pop) on each kick. When there are too many, the oldest pops away."""
+
+    def __init__(self):
+        self.b = []              # each: [x, y, vx, vy, base_r, colour_index, pop]
+        self.kenv = 0.0
+        self.flashes = []        # [x, y, age, r, colour]
+        self.shards = []         # [x, y, vx, vy, age, colour, r]
+        self.sprites = {}
+        self.ci = 0
+        self.pending = 0
+        self.size = None
+
+    def sprite(self, col, r):
+        """A glossy ball of radius r (cached in 2-pixel steps)."""
+        r = max(3, int(r) // 2 * 2)
+        key = (col, r)
+        sp = self.sprites.get(key)
+        if sp is None:
+            if len(self.sprites) > 600:
+                self.sprites.clear()
+            d = 2 * r + 2
+            yy, xx = np.mgrid[0:d, 0:d].astype(np.float32)
+            cx = cy = d / 2
+            nx, ny = (xx - cx) / r, (yy - cy) / r
+            dist = np.hypot(nx, ny)
+            inside = np.clip((1 - dist) * r, 0, 1)                     # soft (antialiased) edge
+            nz = np.sqrt(np.clip(1 - dist * dist, 0, 1))
+            # metal = a reflection of the room: bright sky above a dark horizon band, lighter floor below
+            ry = ny * (1 - 0.3 * nz)
+            env = np.where(ry < 0.05, 1.0 - 0.55 * (ry + 1) / 1.05, 0.12 + 0.55 * (ry - 0.05) / 0.95)
+            env = np.where(np.abs(ry - 0.05) < 0.06, 0.05, env)
+            env = env * (0.55 + 0.45 * nz) + 0.15 * (1 - nz)
+            spec = np.clip(1 - np.hypot(nx + 0.35, ny + 0.45) / 0.28, 0, 1) ** 2
+            rim = np.clip((dist - 0.82) / 0.18, 0, 1) * inside * 0.5
+            rgb = np.array(col, np.float32)[None, None, :] / 255.0
+            img = rgb * env[..., None] * 1.35 + spec[..., None] * 1.0 + rgb * rim[..., None]
+            img = np.clip(img * 255, 0, 255).astype(np.uint8)
+            alpha = (inside * 255).astype(np.uint8)
+            sp = pygame.Surface((d, d), pygame.SRCALPHA)
+            px = pygame.surfarray.pixels3d(sp)
+            px[...] = img.swapaxes(0, 1)
+            del px
+            pa = pygame.surfarray.pixels_alpha(sp)
+            pa[...] = alpha.swapaxes(0, 1)
+            del pa
+            self.sprites[key] = sp
+        return sp
+
+    def kick(self, cfg):
+        self.kenv = 1.0
+        self.pending += 1
+
+    def spawn(self, c, W, H):
+        u = min(W, H)
+        r = c["size"] * u * random.uniform(1 - c["size_variety"], 1 + c["size_variety"])
+        a = random.uniform(0, 2 * math.pi)
+        if c["spawn"] == "center":
+            x = W / 2 + math.cos(a) * r * 2
+            y = H / 2 + math.sin(a) * r * 2
+        else:
+            x = random.uniform(r, W - r)
+            y = random.uniform(r, H * 0.4)
+        sp = c["speed"] * u * random.uniform(0.6, 1.2)
+        self.ci = (self.ci + 1) % max(1, len(c["colors"]))
+        while len(self.b) >= int(c["max_balls"]):
+            old = self.b.pop(0)                      # the oldest bursts into shards...
+            self.flashes.append([old[0], old[1], 0.0, old[4] * 1.4, old[5]])
+            for q in range(10):
+                aq = q * math.pi / 5 + random.uniform(-0.2, 0.2)
+                vq = random.uniform(0.35, 0.6) * min(W, H)
+                self.shards.append([old[0], old[1], math.cos(aq) * vq, math.sin(aq) * vq, 0.0, old[5], old[4] * 0.3])
+        # ...and the new one grows in with a flash
+        self.b.append([x, y, math.cos(a) * sp, math.sin(a) * sp, r, self.ci, 1.0, 0.0])
+        self.flashes.append([x, y, 0.0, r * 1.2, self.ci])
+
+    def draw(self, surf, cfg, energies, colors, dt, level, t):
+        c = cfg["layers"]["balls"]
+        W, H = surf.get_size()
+        dt = min(dt, 1 / 20)
+        u = min(W, H)
+        if self.size != (W, H):
+            self.size = (W, H)
+            self.b = []
+        cols = [hex_rgb(h) for h in c["colors"]] or [tuple(x) for x in colors]
+        # a kick: a new ball, every ball pops bigger and gets a little push
+        while self.pending:
+            self.pending -= 1
+            self.spawn(c, W, H)
+            bass = getattr(self, "bass", 0.5)
+            for b in self.b:
+                b[6] = 1.0
+                a = random.uniform(0, 2 * math.pi)
+                b[2] += math.cos(a) * c["kick_push"] * u
+                b[3] += math.sin(a) * c["kick_push"] * u
+                if c["shock"]:
+                    # a shockwave from the middle: every ball is pushed outwards, harder with more bass
+                    dx, dy = b[0] - W / 2, b[1] - H / 2
+                    d = math.hypot(dx, dy) or 1.0
+                    f = c["shock"] * u * (0.5 + bass) * (1.2 - 0.6 * min(1.0, d / (0.6 * u)))
+                    b[2] += dx / d * f
+                    b[3] += dy / d * f
+            if c["shock"]:
+                self.flashes.append([W / 2, H / 2, 0.0, u * 0.05, -1])
+        self.kenv *= math.exp(-dt / 0.15)
+        nb = len(energies)
+        self.bass = float(np.max(energies[1:3])) if nb > 2 else level
+        hats = float(energies[min(6, nb - 1)]) if nb else level
+        g = c["gravity"] * u
+        damp = math.exp(-dt * c["drag"])
+        e = c["bounce"]
+        vmax = c["speed"] * u * 2.5
+        pull = c["center_pull"]
+        for b in self.b:
+            b[3] += g * dt
+            if pull:                                  # drift back to the middle between kicks
+                b[2] -= (b[0] - W / 2) * pull * dt
+                b[3] -= (b[1] - H / 2) * pull * dt
+            b[2] *= damp
+            b[3] *= damp
+            sp = math.hypot(b[2], b[3])
+            if sp > vmax:
+                b[2] *= vmax / sp
+                b[3] *= vmax / sp
+            vmin = c["min_speed"] * u
+            if 0 < sp < vmin:                         # keep drifting, never quite stop
+                b[2] *= vmin / sp
+                b[3] *= vmin / sp
+            b[0] += b[2] * dt
+            b[1] += b[3] * dt
+            b[6] *= math.exp(-dt / max(0.03, c["pop_release"]))
+            b[7] += dt
+            r = b[4] * (1 + c["pop"] * b[6]) * min(1.0, b[7] / 0.15)
+            hit = False
+            if b[0] < r:
+                b[0], b[2], hit = r, abs(b[2]) * e, True
+            elif b[0] > W - r:
+                b[0], b[2], hit = W - r, -abs(b[2]) * e, True
+            if b[1] < r:
+                b[1], b[3], hit = r, abs(b[3]) * e, True
+            elif b[1] > H - r:
+                b[1], b[3] = H - r, -abs(b[3]) * e
+                # keep them lively: a ball resting on the floor gets bounced back up
+                if abs(b[3]) < c["speed"] * u * 0.5:
+                    b[3] = -c["speed"] * u * random.uniform(0.6, 1.0)
+                hit = True
+            if hit and c["wall_flash"] and random.random() < 0.5:
+                self.flashes.append([b[0], b[1], 0.0, r * 0.6, b[5]])
+        # balls bounce off each other
+        if c["collide"]:
+            n = len(self.b)
+            for i in range(n):
+                bi = self.b[i]
+                ri = bi[4] * (1 + c["pop"] * bi[6])
+                for j in range(i + 1, n):
+                    bj = self.b[j]
+                    rj = bj[4] * (1 + c["pop"] * bj[6])
+                    dx, dy = bj[0] - bi[0], bj[1] - bi[1]
+                    d = math.hypot(dx, dy)
+                    if 0 < d < ri + rj:
+                        nx, ny = dx / d, dy / d
+                        over = (ri + rj - d) / 2
+                        bi[0] -= nx * over; bi[1] -= ny * over
+                        bj[0] += nx * over; bj[1] += ny * over
+                        rv = (bj[2] - bi[2]) * nx + (bj[3] - bi[3]) * ny
+                        if rv < 0:
+                            mi, mj = ri * ri, rj * rj
+                            imp = -(1 + e) * rv / (1 / mi + 1 / mj)
+                            bi[2] -= imp / mi * nx; bi[3] -= imp / mi * ny
+                            bj[2] += imp / mj * nx; bj[3] += imp / mj * ny
+
+        # draw: flashes (rings), then the balls
+        keep = []
+        for f in self.flashes:
+            f[2] += dt
+            if f[2] < 0.35:
+                k = f[2] / 0.35
+                if f[4] < 0:                           # the kick shockwave: a wide white ring
+                    col = tuple(int(200 * (1 - k)) for _ in range(3))
+                    pygame.draw.circle(surf, col, (int(f[0]), int(f[1])), int(f[3] + u * 0.9 * k), max(1, int(u * 0.003)))
+                else:
+                    col = tuple(int(v * (1 - k)) for v in cols[f[4] % len(cols)])
+                    pygame.draw.circle(surf, col, (int(f[0]), int(f[1])), int(f[3] * (1 + 1.5 * k)), max(1, int(u * 0.004)))
+                keep.append(f)
+        self.flashes = keep
+        keep = []
+        for q in self.shards:
+            q[4] += dt
+            if q[4] < 0.45:
+                q[0] += q[2] * dt; q[1] += q[3] * dt
+                q[2] *= 0.9; q[3] *= 0.9
+                f = 1 - q[4] / 0.45
+                col = tuple(int(min(255, v * 1.3) * f) for v in cols[q[5] % len(cols)])
+                pygame.draw.circle(surf, col, (int(q[0]), int(q[1])), max(1, int(q[6] * f)))
+                keep.append(q)
+        self.shards = keep
+        bright = c["brightness"] * (0.85 + 0.15 * min(1.0, level * 1.5)) + 0.3 * self.kenv
+        if c["links"] > 0 and len(self.b) > 1:
+            # thin lines between nearby balls: a moving network
+            P = np.array([[b[0], b[1]] for b in self.b], np.float32)
+            D = np.hypot(P[:, None, 0] - P[None, :, 0], P[:, None, 1] - P[None, :, 1])
+            maxd = c["link_dist"] * u
+            ii, jj = np.nonzero(np.triu(D < maxd, 1))
+            lc = hex_rgb(c["link_color"])
+            for a_, b_ in zip(ii, jj):
+                f = (1 - D[a_, b_] / maxd) * c["links"] * (0.6 + 0.8 * self.kenv)
+                col = tuple(min(255, int(v * f)) for v in lc)
+                safe_line(surf, col, (int(P[a_, 0]), int(P[a_, 1])), (int(P[b_, 0]), int(P[b_, 1])), 1)
+        for b in self.b:
+            r = b[4] * (1 + c["pop"] * b[6]) * min(1.0, b[7] / 0.15)
+            if r < 2:
+                continue
+            fl = 1 - c["flicker"] * min(1.0, hats * 1.5) * random.random()
+            col = tuple(min(255, int(v * bright * fl)) for v in cols[b[5] % len(cols)])
+            sp = self.sprite(col, r)
+            surf.blit(sp, (int(b[0] - sp.get_width() / 2), int(b[1] - sp.get_height() / 2)))
+        if c["strobe"] and self.kenv > 0.5:
+            v = int(255 * c["strobe"] * ((self.kenv - 0.5) * 2) ** 3)
+            if v > 2:
+                surf.fill((v, v, v), special_flags=pygame.BLEND_RGB_ADD)
+
+
+# ------------------------------------------------ signal: a multi-band oscilloscope
+class Signal:
+    """The sound split into frequency bands, each drawn as its own waveform in its own colour - like a
+    multi-band oscilloscope. Each band shows a few cycles of its own frequencies (slow wide waves for the
+    sub, fast tight ones for the hats) and is triggered on a rising zero crossing so it stands still.
+    Wave heights are scaled to the height of the video, so they fill the frame at any size."""
+
+    def __init__(self):
+        self.pk = None
+        self.kenv = 0.0
+        self.font = None
+        self.masks = {}
+
+    def kick(self, cfg):
+        self.kenv = 1.0
+
+    def mask(self, n, sr, lo, hi):
+        key = (n, sr, lo, hi)
+        m = self.masks.get(key)
+        if m is None:
+            f = np.fft.rfftfreq(n, 1 / sr)
+            lf = np.log2(np.maximum(f, 1.0))
+            soft = 0.25                                    # soft band edges (octaves)
+            a = np.clip((lf - math.log2(lo)) / soft + 0.5, 0, 1)
+            b = np.clip((math.log2(hi) - lf) / soft + 0.5, 0, 1)
+            m = (a * b).astype(np.float32)
+            self.masks[key] = m
+        return m
+
+    def draw(self, surf, cfg, samples, sr, dt, level):
+        c = cfg["layers"]["signal"]
+        W, H = surf.get_size()
+        bands = c["bands"]
+        nb = len(bands)
+        if nb == 0 or len(samples) < 4096:
+            return
+        x = samples.astype(np.float32)
+        x = x - x.mean()
+        n = len(x)
+        spec = np.fft.rfft(x)
+        if self.pk is None or len(self.pk) != nb:
+            self.pk = np.full(nb, 1e-3, np.float32)
+        self.kenv *= math.exp(-dt / 0.15)
+        rel = math.exp(-dt / max(0.1, c["release"]))
+        stack = c["mode"] != "overlay"
+        top, bot = H * c["margin"], H * (1 - c["margin"])
+        lane = (bot - top) / nb if stack else (bot - top)
+        edge = 1024                                        # skip the ends of the filtered block
+        segs = []
+        for i, bd in enumerate(bands):
+            y = np.fft.irfft(spec * self.mask(n, sr, float(bd["low"]), float(bd["high"])), n)
+            nw = max(32, int(float(bd["window_ms"]) * sr / 1000))
+            end = n - edge
+            start = end - nw
+            # oscilloscope trigger: start at a rising zero crossing, searched back up to two periods
+            per = int(sr / math.sqrt(float(bd["low"]) * float(bd["high"]))) * 2 + 2
+            lo_ = max(edge, start - per)
+            z = np.nonzero((y[lo_:start] <= 0) & (y[lo_ + 1:start + 1] > 0))[0]
+            if len(z):
+                start = lo_ + int(z[-1]) + 1
+            seg = y[start:start + nw]
+            pk = float(np.abs(seg).max()) if len(seg) else 0.0
+            self.pk[i] = max(pk, self.pk[i] * rel)
+            segs.append(seg)
+        loud = float(self.pk.max())
+        floor = max(1e-4, loud * c["floor"])
+        npts = int(min(900, W / 1.2))
+        kw = 1 + c["kick_width"] * self.kenv
+        for i, (bd, seg) in enumerate(zip(bands, segs)):
+            if len(seg) < 2:
+                continue
+            col = hex_rgb(bd["color"])
+            # lows at the bottom, highs at the top
+            mid = (bot - (i + 0.5) * lane) if stack else (top + bot) / 2
+            amp = lane / 2 * c["fill"] * float(bd.get("gain", 1.0))
+            v = np.clip(seg / max(self.pk[i], floor), -1, 1)
+            v = np.sign(v) * np.abs(v) ** c["compress"]           # soft compression: quiet parts stay visible
+            xs = np.linspace(0, len(seg) - 1, npts)
+            v = np.interp(xs, np.arange(len(seg)), v)
+            px = np.linspace(W * c["side"], W * (1 - c["side"]), npts)
+            py = mid - v * amp
+            pts = list(zip(px.tolist(), py.tolist()))
+            if c["baseline"]:
+                safe_line(surf, tuple(int(q * 0.18) for q in col), (int(px[0]), int(mid)), (int(px[-1]), int(mid)), 1)
+            act = min(1.0, self.pk[i] / max(loud, 1e-6))        # brighter when the band is busy
+            b = c["brightness"] * (0.45 + 0.55 * act) + 0.35 * self.kenv
+            w = max(1, int(c["width"] * min(W, H) / 720 * kw))
+            pygame.draw.lines(surf, tuple(min(255, int(q * 0.3 * b)) for q in col), False, pts, w * 3)
+            pygame.draw.lines(surf, tuple(min(255, int(q * 0.8 * b)) for q in col), False, pts, w)
+            pygame.draw.aalines(surf, tuple(min(255, int(q * b + 60 * b)) for q in col), False, pts)
+            if c["labels"]:
+                if self.font is None or self.font[0] != int(H * 0.022):
+                    self.font = (int(H * 0.022), pygame.font.Font(None, max(10, int(H * 0.022))))
+                t_ = self.font[1].render(str(bd["name"]), True, tuple(int(q * 0.7) for q in col))
+                surf.blit(t_, (int(W * c["side"]), int(mid - amp - t_.get_height())))
+
+
+# ------------------------------------------------ ridges: a scrolling spectrum landscape
+class Ridges:
+    """The spectrum as a landscape: every frame the frequencies become one glowing ridge line (lows in
+    the middle, highs at the sides), and older lines scroll back into the distance. Colours run from
+    red (sub) to purple (hats). Each kick lifts the landscape and flashes the front line. Heights are
+    scaled to the video height."""
+
+    def __init__(self):
+        self.hist = None
+        self.pk = 1e-3
+        self.kenv = 0.0
+        self.acc = 0.0
+        self.key = None
+
+    def kick(self, cfg):
+        self.kenv = 1.0
+
+    def setup(self, c, sr, n):
+        nb = int(c["bins"])
+        f = np.fft.rfftfreq(n, 1 / sr)
+        edges = np.geomspace(float(c["low"]), min(float(c["high"]), sr / 2 - 1), nb + 1)
+        self.idx = [np.nonzero((f >= edges[i]) & (f < edges[i + 1]))[0] for i in range(nb)]
+        # bins narrower than a few FFT steps (the lows): read the spectrum smoothly between steps
+        self.freqs = f
+        self.centers = np.sqrt(edges[:-1] * edges[1:])
+        self.narrow = np.array([len(ix) < 3 for ix in self.idx])
+        for i in range(nb):
+            if len(self.idx[i]) == 0:
+                self.idx[i] = np.array([int(np.argmin(np.abs(f - self.centers[i])))])
+        self.win = np.hanning(n).astype(np.float32)
+        self.hist = np.zeros((int(c["rows"]), nb), np.float32)
+        self.flash = np.zeros(int(c["rows"]), np.float32)
+        cols = [hex_rgb(h) for h in c["colors"]]
+        u = np.linspace(0, 1, nb)
+        xg = u * (len(cols) - 1)
+        i0 = np.minimum(xg.astype(int), len(cols) - 2)
+        fr = (xg - i0)[:, None]
+        cc = np.array(cols, np.float32)
+        self.bincol = cc[i0] * (1 - fr) + cc[i0 + 1] * fr
+        self.key = (nb, int(c["rows"]), float(c["low"]), float(c["high"]), sr, n, tuple(c["colors"]))
+
+    def draw(self, surf, cfg, samples, sr, dt, level):
+        c = cfg["layers"]["ridges"]
+        W, H = surf.get_size()
+        n = 4096
+        if len(samples) < n:
+            return
+        key = (int(c["bins"]), int(c["rows"]), float(c["low"]), float(c["high"]), sr, n, tuple(c["colors"]))
+        if self.key != key:
+            self.setup(c, sr, n)
+        x = samples[-n:].astype(np.float32)
+        mag = np.abs(np.fft.rfft((x - x.mean()) * self.win))
+        row = np.array([mag[ix].max() for ix in self.idx], np.float32)
+        smooth = np.interp(self.centers, self.freqs, mag).astype(np.float32)
+        row = np.where(self.narrow, smooth, row)
+        row *= (np.linspace(0, 1, len(row)) * c["tilt"] + 1)          # lift the highs a little
+        db = 20 * np.log10(row + 1e-9)
+        top = float(db.max())
+        self.pk = max(top, self.pk - dt * c["release_db"]) if self.pk > -200 else top
+        v = np.clip((db - (self.pk - c["range_db"])) / c["range_db"], 0, 1) ** c["contrast"]
+        self.kenv *= math.exp(-dt / 0.14)
+        # scroll: a new line every 1/rate seconds
+        self.acc += dt * c["rate"]
+        while self.acc >= 1:
+            self.acc -= 1
+            self.hist = np.roll(self.hist, 1, axis=0)
+            self.flash = np.roll(self.flash, 1)
+            self.hist[0] = v
+            self.flash[0] = self.kenv
+        self.hist[0] = np.maximum(self.hist[0], v)                    # the front line is always live
+
+        if c["mode"] == "flat":
+            self.draw_flat(surf, c, v, dt)
+            return
+        if c["mode"] == "circle":
+            self.draw_circle(surf, c, v, dt)
+            return
+        R, nb = self.hist.shape
+        mirror = c["mirror"]
+        if mirror:
+            # lows in the middle, highs out to both sides
+            order = np.concatenate([np.arange(nb - 1, -1, -1), np.arange(nb)])
+        else:
+            order = np.arange(nb)
+        npt = len(order)
+        u = np.linspace(-1, 1, npt) if mirror else np.linspace(-1, 1, npt)
+        lift = c["kick_lift"] * self.kenv * H
+        front_y = H * (1 - c["bottom"]) - lift
+        back_y = H * c["horizon"] - lift * 0.3
+        amp_front = H * c["height"]
+        lw = max(1, int(c["width"] * min(W, H) / 720))
+        # draw from the back to the front; each ridge hides what is behind it
+        for k in range(R - 1, -1, -1):
+            z = k / max(1, R - 1)                     # 0 = front, 1 = back
+            p = (1 - z) ** 1.6                        # perspective
+            yb = back_y + (front_y - back_y) * p
+            half = W * (c["back_width"] + (c["front_width"] - c["back_width"]) * p) / 2
+            amp = amp_front * (0.25 + 0.75 * p)
+            vals = self.hist[k][order]
+            xs = W / 2 + u * half
+            ys = yb - vals * amp
+            pts = list(zip(xs.tolist(), ys.tolist()))
+            poly = pts + [(xs[-1], yb + 2), (xs[0], yb + 2)]
+            pygame.draw.polygon(surf, (0, 0, 0), poly)
+            fade = (0.25 + 0.75 * p) * c["brightness"] * (1 + 1.2 * self.flash[k])
+            cols = self.bincol[order]
+            # coloured by frequency: draw in short runs so each run gets its band colour
+            step = max(2, npt // 24)
+            for s0 in range(0, npt - 1, step):
+                s1 = min(npt, s0 + step + 1)
+                col = cols[(s0 + s1) // 2]
+                bright = (0.35 + 0.65 * float(vals[s0:s1].max())) * fade
+                cc = tuple(int(min(255, q * bright)) for q in col)
+                pygame.draw.lines(surf, cc, False, pts[s0:s1], lw if k > 0 else lw + 1)
+        self.strobe(surf, c)
+
+    def strobe(self, surf, c):
+        if c["strobe"] and self.kenv > 0.6:
+            g = int(255 * c["strobe"] * ((self.kenv - 0.6) / 0.4) ** 3)
+            if g > 2:
+                surf.fill((g, g, g), special_flags=pygame.BLEND_RGB_ADD)
+
+    def draw_circle(self, surf, c, v, dt):
+        """The spectrum once around a circle: lows at the top, clockwise to the highs, peaks outwards."""
+        W, H = surf.get_size()
+        fall = math.exp(-dt / max(0.02, c["fall"]))
+        cur = getattr(self, "flat", None)
+        if cur is None or len(cur) != len(v):
+            cur = v.copy()
+        cur = np.maximum(v, cur * fall)
+        self.flat = cur
+        nb = len(cur)
+        if c["mirror"]:
+            # both sides the same: lows at the top, highs meeting at the bottom
+            vals = np.concatenate([cur, cur[::-1]])
+            cols = np.concatenate([self.bincol, self.bincol[::-1]])
+        else:
+            # once around; the last few points blend back into the first so there is no seam
+            vals = cur.copy()
+            k = max(2, nb // 12)
+            w = np.linspace(0, 1, k)
+            vals[-k:] = vals[-k:] * (1 - w) + cur[0] * w
+            cols = self.bincol
+        npt = len(vals)
+        self.rot = getattr(self, "rot", 0.0) + c["spin"] * 2 * math.pi * dt
+        ang = -math.pi / 2 + self.rot + np.arange(npt) * 2 * math.pi / npt
+        m = min(W, H)
+        r0 = m * c["radius"] * (1 + c["kick_lift"] * 4 * self.kenv)
+        amp = m * c["circle_height"]
+        ro = r0 + vals * amp
+        ri = r0 - vals * amp * c["inward"]
+        cx, cy = W / 2, H / 2
+        ca, sa = np.cos(ang), np.sin(ang)
+        ox, oy = cx + ca * ro, cy + sa * ro
+        ix, iy = cx + ca * ri, cy + sa * ri
+        lw = max(1, int(c["width"] * m / 720 * (1 + 0.6 * self.kenv)))
+        fade = c["brightness"] * (1 + 0.6 * self.kenv)
+        step = max(2, npt // 48)
+        for s0 in range(0, npt, step):
+            s1 = s0 + step + 1
+            idx = [q % npt for q in range(s0, s1)]
+            col = cols[idx[len(idx) // 2]]
+            bright = (0.4 + 0.6 * float(vals[idx].max())) * fade
+            line_c = tuple(int(min(255, q * bright)) for q in col)
+            outer = list(zip(ox[idx].tolist(), oy[idx].tolist()))
+            inner = list(zip(ix[idx].tolist(), iy[idx].tolist()))
+            if c["fill"] > 0:
+                fill_c = tuple(int(min(255, q * bright * c["fill"])) for q in col)
+                pygame.draw.polygon(surf, fill_c, outer + inner[::-1])
+            pygame.draw.lines(surf, line_c, False, outer, lw)
+            if c["inward"] > 0:
+                pygame.draw.lines(surf, line_c, False, inner, max(1, lw - 1))
+        self.strobe(surf, c)
+
+    def draw_flat(self, surf, c, v, dt):
+        """One spectrum line across the screen (2D), mirrored up and down from the centre line."""
+        W, H = surf.get_size()
+        fall = math.exp(-dt / max(0.02, c["fall"]))
+        cur = getattr(self, "flat", None)
+        if cur is None or len(cur) != len(v):
+            cur = v.copy()
+        cur = np.maximum(v, cur * fall)          # jumps up at once, falls back smoothly
+        self.flat = cur
+        nb = len(cur)
+        order = np.concatenate([np.arange(nb - 1, -1, -1), np.arange(nb)]) if c["mirror"] else np.arange(nb)
+        vals = cur[order]
+        cols = self.bincol[order]
+        npt = len(order)
+        xs = W * c["side"] + np.linspace(0, 1, npt) * W * (1 - 2 * c["side"])
+        mid = H / 2
+        amp = H * c["flat_height"] * (1 + c["kick_lift"] * 4 * self.kenv)
+        up = mid - vals * amp
+        dn = mid + vals * amp
+        lw = max(1, int(c["width"] * min(W, H) / 720 * (1 + 0.6 * self.kenv)))
+        fade = c["brightness"] * (1 + 0.6 * self.kenv)
+        step = max(2, npt // 36)
+        for s0 in range(0, npt - 1, step):
+            s1 = min(npt, s0 + step + 1)
+            col = cols[(s0 + s1) // 2]
+            bright = (0.4 + 0.6 * float(vals[s0:s1].max())) * fade
+            line_c = tuple(int(min(255, q * bright)) for q in col)
+            fill_c = tuple(int(min(255, q * bright * c["fill"])) for q in col)
+            top = list(zip(xs[s0:s1].tolist(), up[s0:s1].tolist()))
+            if c["vmirror"]:
+                bottom = list(zip(xs[s0:s1].tolist(), dn[s0:s1].tolist()))
+                if c["fill"] > 0:
+                    pygame.draw.polygon(surf, fill_c, top + bottom[::-1])
+                pygame.draw.lines(surf, line_c, False, bottom, lw)
+            elif c["fill"] > 0:
+                pygame.draw.polygon(surf, fill_c, top + [(xs[s1 - 1], mid), (xs[s0], mid)])
+            pygame.draw.lines(surf, line_c, False, top, lw)
+        safe_line(surf, (40, 40, 40), (int(xs[0]), int(mid)), (int(xs[-1]), int(mid)), 1)
+        self.strobe(surf, c)
+
+
+# ------------------------------------------------ blackhole: a general-relativistic black hole
+class BlackHole:
+    """A real (Schwarzschild, non-spinning) black hole with a thin accretion disk, ray traced with
+    general relativity. Light paths are found by integrating the photon orbit equation
+    d2u/dphi2 = 3u^2 - u (u = M/r) once per impact parameter; every pixel then looks up where its ray
+    crosses the disk plane (direct image, then the lensed image of the far side, then the next order) or
+    where it ends up in the sky. The disk follows Keplerian orbits (inner parts faster), shows Doppler
+    beaming and gravitational redshift (brightness ~ g^4), and is lit by the music. Units: G = c = M = 1."""
+
+    def __init__(self):
+        self.key = None
+        self.kenv = 0.0
+        self.t = 0.0
+        self.bass = 0.0
+
+    # ---------- photon orbits, one per impact parameter b
+    @staticmethod
+    def trace_table(bmax, nphi=1500, phimax=3 * math.pi, steps=9000):
+        bc = 3 * math.sqrt(3)
+        bs = np.unique(np.concatenate([
+            np.linspace(0.02, bmax, 900),
+            bc + np.sign(np.linspace(-1, 1, 801)) * np.linspace(-1, 1, 801) ** 2 * 0.8,
+        ]))
+        bs = bs[bs > 0.01]
+        D = 2000.0
+        u = np.full(len(bs), 1 / D)
+        v = np.sqrt(np.maximum(0.0, 1 / bs ** 2 - u * u * (1 - 2 * u)))
+        alive = np.ones(len(bs), bool)
+        end = np.full(len(bs), phimax)                  # where the ray stops (falls in or escapes)
+        escaped = np.zeros(len(bs), bool)
+        U = np.full((len(bs), nphi + 1), np.nan)
+        U[:, 0] = u
+        h = phimax / steps
+        rec = steps // nphi
+        f = lambda uu: 3 * uu * uu - uu
+        for s in range(1, steps + 1):
+            k1u, k1v = v, f(u)
+            k2u, k2v = v + 0.5 * h * k1v, f(u + 0.5 * h * k1u)
+            k3u, k3v = v + 0.5 * h * k2v, f(u + 0.5 * h * k2u)
+            k4u, k4v = v + h * k3v, f(u + h * k3u)
+            un = u + h / 6 * (k1u + 2 * k2u + 2 * k3u + k4u)
+            vn = v + h / 6 * (k1v + 2 * k2v + 2 * k3v + k4v)
+            phi = s * h
+            fell = alive & (un >= 0.5)
+            out = alive & (un <= 0)
+            end[fell | out] = phi
+            escaped |= out
+            alive &= ~(fell | out)
+            u = np.where(alive, un, u)
+            v = np.where(alive, vn, v)
+            if s % rec == 0:
+                U[alive, s // rec] = u[alive]
+        return bs, U, end, escaped, phimax / nphi
+
+    def build(self, c, W, H):
+        incl = math.radians(float(c["inclination"]))
+        view = float(c["view"])                         # half of the smaller side, in units of M
+        m = min(W, H)
+        scale = view / (m / 2)
+        bmax = math.hypot(W, H) / 2 * scale * 1.05
+        bs, U, end, escaped, dphi = self.trace_table(bmax)
+        ys, xs = np.mgrid[0:H, 0:W].astype(np.float64)
+        X = (xs - W / 2 + 0.5) * scale
+        Y = -(ys - H / 2 + 0.5) * scale - float(c["shift"]) * view
+        b = np.hypot(X, Y)
+        al = np.arctan2(Y, X)
+        ib = np.clip(np.searchsorted(bs, b) - 1, 0, len(bs) - 2)
+        wb = np.clip((b - bs[ib]) / (bs[ib + 1] - bs[ib]), 0, 1)
+        endp = end[ib] * (1 - wb) + end[ib + 1] * wb
+        esc = escaped[ib] & escaped[ib + 1]
+        si, ci_ = math.sin(incl), math.cos(incl)
+        # where the ray's plane cuts the disk plane: phi = g0 + k*pi
+        g0 = np.mod(np.arctan2(-ci_, np.sin(al) * si), math.pi)
+        r_hit = np.full(b.shape, np.nan)
+        phd = np.zeros(b.shape)
+        gz = np.zeros(b.shape)
+        order = np.full(b.shape, -1, np.int8)
+        rin, rout = float(c["r_in"]), float(c["r_out"])
+        for k in range(3):
+            ph = g0 + k * math.pi
+            ok = (ph < endp) & np.isnan(r_hit)
+            fj = ph / dphi
+            j = np.clip(fj.astype(int), 0, U.shape[1] - 2)
+            wj = np.clip(fj - j, 0, 1)
+            uu = ((U[ib, j] * (1 - wj) + U[ib, j + 1] * wj) * (1 - wb)
+                  + (U[ib + 1, j] * (1 - wj) + U[ib + 1, j + 1] * wj) * wb)
+            rr = 1 / np.where(np.isfinite(uu) & (uu > 0), uu, np.nan)
+            hit = ok & np.isfinite(rr) & (rr >= rin) & (rr <= rout)
+            r_hit = np.where(hit, rr, r_hit)
+            # azimuth in the disk: position = cos(ph) n_obs + sin(ph) e_alpha
+            px = np.sin(ph) * np.cos(al)
+            py = -np.cos(ph) * si + np.sin(ph) * np.sin(al) * ci_
+            phd = np.where(hit, np.arctan2(py, px), phd)
+            # redshift: 1+z = (1 + Omega * Lz) / sqrt(1 - 3/r), Lz = b cos(alpha) sin(i)
+            with np.errstate(invalid="ignore", divide="ignore"):
+                om = rr ** -1.5
+                onez = (1 + om * b * np.cos(al) * si * float(c["direction"])) / np.sqrt(1 - 3 / rr)
+            gz = np.where(hit, 1 / onez, gz)
+            if k == 0:
+                front = hit & (ph < math.pi / 2)
+            order = np.where(hit, k, order)
+        self.hit = np.isfinite(r_hit)
+        self.front = front
+        self.r = np.where(self.hit, r_hit, rin)
+        self.phd = phd
+        self.g = gz
+        self.order = order
+        # the sky: escaped rays look at the direction they leave in (lensed stars); the rest is the shadow
+        phe = np.where(esc, endp, 0.0)
+        dx = np.sin(phe) * np.cos(al)
+        dy = np.sin(phe) * np.sin(al)
+        dz = np.cos(phe)
+        sky = self.starfield(dx, dy, dz, esc & ~self.hit, c)
+        self.shadow = (~esc) & (~self.hit)
+        self.bimp = b.astype(np.float32)               # impact parameter per pixel (the shadow edge is at 3*sqrt(3))
+        self.sky = sky
+        # disk texture in (log r, angle): faint rings plus clumps of hot gas that orbit and shear
+        rng = np.random.default_rng(7)
+        nr, na = 256, 1024
+        lr = np.linspace(0, 1, nr)[:, None].astype(np.float32)
+        tex = np.full((nr, na), 0.55, np.float32)
+        for _ in range(30):                            # rings of hotter and cooler gas
+            tex += 0.05 * np.sin(lr * rng.uniform(4, 50) * 2 * np.pi + rng.uniform(0, 6.3)).astype(np.float32)
+        tex = np.clip(tex, 0.25, 4.0).astype(np.float32)
+        self.tex = tex / tex.mean()
+        # hot spots: each keeps its shape and travels round its own orbit at the speed for its radius
+        n_cl = int(22 * float(c["clumps"]))
+        self.cl_r = np.exp(rng.uniform(math.log(rin * 1.1), math.log(rout * 0.85), n_cl))
+        self.cl_lr = ((np.log(self.cl_r) - math.log(rin)) / (math.log(rout) - math.log(rin))).astype(np.float32)
+        self.cl_a = rng.uniform(0, 2 * np.pi, n_cl)
+        self.cl_wr = rng.uniform(0.06, 0.13, n_cl).astype(np.float32)
+        self.cl_wa = rng.uniform(0.25, 0.55, n_cl).astype(np.float32)
+        self.cl_amp = rng.uniform(1.0, 2.5, n_cl).astype(np.float32)
+        self.cnr, self.cna = 128, 512
+        self.lr = (np.log(self.r) - math.log(rin)) / (math.log(rout) - math.log(rin))
+        self.ir = np.clip((self.lr * (nr - 1)).astype(int), 0, nr - 1)
+        self.cir = np.clip((self.lr * (self.cnr - 1)).astype(int), 0, self.cnr - 1)
+        self.cia = (np.mod(self.phd, 2 * np.pi) / (2 * np.pi) * self.cna).astype(int) % self.cna
+        # brightness and colour temperature of the disk (Novikov-Thorne-like emission, peaks near 9M)
+        with np.errstate(invalid="ignore"):
+            F = np.where(self.hit, self.r ** -3 * np.clip(1 - np.sqrt(6 / self.r), 0, None), 0)
+        rr_ = np.linspace(6.01, 40, 2000)
+        Fmax = float(np.max(rr_ ** -3 * (1 - np.sqrt(6 / rr_))))
+        self.F = (F / Fmax).astype(np.float32)
+        self.Tobs = (self.g * self.F ** 0.25).astype(np.float32)
+        self.I = (self.g ** 4 * self.F).astype(np.float32)
+        edge = np.clip((rout - self.r) / (0.15 * rout), 0, 1)       # soft outer edge
+        self.I *= edge
+        self.om = (self.r ** -1.5).astype(np.float32)
+        self.key = (W, H, float(c["inclination"]), float(c["view"]), float(c["r_in"]), float(c["r_out"]),
+                    float(c["shift"]), float(c["direction"]))
+
+    @staticmethod
+    def starfield(dx, dy, dz, mask, c):
+        """Stars painted on the sky sphere, looked up in the (lensed) direction each pixel sees."""
+        H, W = dx.shape
+        out = np.zeros((H, W, 3), np.float32)
+        lon = np.arctan2(dx, -dz)
+        lat = np.arcsin(np.clip(dy, -1, 1))
+        n = 2048
+        rng = np.random.default_rng(11)
+        sky = np.zeros((n // 2, n), np.float32)
+        ns = int(c["stars"])
+        si = rng.integers(0, n // 2, ns)
+        sj = rng.integers(0, n, ns)
+        sky[si, sj] = rng.uniform(0.2, 1, ns) ** 3
+        # a few bigger, brighter stars
+        nbig = max(1, ns // 25)
+        bi, bj = rng.integers(1, n // 2 - 1, nbig), rng.integers(1, n - 1, nbig)
+        bv = rng.uniform(0.6, 1.0, nbig)
+        for di, dj, f in ((0, 0, 1.0), (1, 0, 0.5), (-1, 0, 0.5), (0, 1, 0.5), (0, -1, 0.5)):
+            sky[bi + di, bj + dj] = np.maximum(sky[bi + di, bj + dj], bv * f)
+        # a faint band of the galaxy
+        yy = np.linspace(-1, 1, n // 2)[:, None]
+        xx = np.linspace(0, 2 * np.pi, n)[None, :]
+        band = np.exp(-((yy - 0.25 * np.sin(xx)) / 0.12) ** 2) * 0.05 * (1 + 0.5 * np.sin(xx * 7))
+        sky += band.astype(np.float32)
+        iy = np.clip(((lat / np.pi + 0.5) * (n // 2 - 1)).astype(int), 0, n // 2 - 1)
+        ix = np.clip(((lon / (2 * np.pi) + 0.5) * (n - 1)).astype(int), 0, n - 1)
+        v = np.where(mask, sky[iy, ix], 0) * float(c["star_brightness"])
+        out[..., 0] = v * 0.9
+        out[..., 1] = v * 0.95
+        out[..., 2] = v
+        return out
+
+    def kick(self, cfg):
+        self.kenv = 1.0
+
+    def spectrum(self, c, samples, sr, dt):
+        """Log-spaced spectrum (0..1 per bin): jumps up at once, falls back smoothly."""
+        n = 4096
+        nb = int(c["bins"])
+        key = (nb, sr, float(c["low"]), float(c["high"]))
+        if getattr(self, "skey", None) != key:
+            f = np.fft.rfftfreq(n, 1 / sr)
+            edges = np.geomspace(float(c["low"]), min(float(c["high"]), sr / 2 - 1), nb + 1)
+            self.cent = np.sqrt(edges[:-1] * edges[1:])
+            self.sidx = [np.nonzero((f >= edges[i]) & (f < edges[i + 1]))[0] for i in range(nb)]
+            self.snarrow = np.array([len(ix) < 3 for ix in self.sidx])
+            self.sidx = [ix if len(ix) else np.array([int(np.argmin(np.abs(f - self.cent[i])))]) for i, ix in enumerate(self.sidx)]
+            self.sf = f
+            self.swin = np.hanning(n).astype(np.float32)
+            self.spk = -200.0
+            self.sval = np.zeros(nb, np.float32)
+            self.skey = key
+        if len(samples) < n:
+            return self.sval
+        x = samples[-n:].astype(np.float32)
+        mag = np.abs(np.fft.rfft((x - x.mean()) * self.swin))
+        row = np.array([mag[ix].max() for ix in self.sidx], np.float32)
+        row = np.where(self.snarrow, np.interp(self.cent, self.sf, mag), row)
+        row *= np.linspace(0, 1, nb) * float(c["tilt"]) + 1
+        db = 20 * np.log10(row + 1e-9)
+        self.spk = max(float(db.max()), self.spk - dt * 12)
+        v = np.clip((db - (self.spk - float(c["range_db"]))) / float(c["range_db"]), 0, 1) ** float(c["contrast"])
+        self.sval = np.maximum(v, self.sval * math.exp(-dt / max(0.02, float(c["fall"]))))
+        return self.sval
+
+    def band_map(self, c):
+        """Which frequency each disk pixel shows: by angle around the disk (or by radius)."""
+        nb = int(c["bins"])
+        key = (nb, str(c["spectrum_map"]), tuple(c["colors"]), float(c["spectrum_angle"]))
+        if getattr(self, "bkey", None) == (key, self.key):
+            return
+        if c["spectrum_map"] == "radius":
+            u = np.clip(self.lr, 0, 1)                         # lows at the inner edge, highs outside
+        else:
+            u = np.mod(self.phd - math.radians(float(c["spectrum_angle"])), 2 * np.pi) / (2 * np.pi)
+        x = u * (nb - 1)
+        self.bi0 = np.clip(x.astype(np.int32), 0, nb - 2)
+        self.bw = (x - self.bi0).astype(np.float32)
+        cols = np.array([hex_rgb(h) for h in c["colors"]], np.float32) / 255.0
+        gx = u * (len(cols) - 1)
+        g0 = np.minimum(gx.astype(int), len(cols) - 2)
+        gf = (gx - g0)[..., None].astype(np.float32)
+        self.bcol = (cols[g0] * (1 - gf) + cols[g0 + 1] * gf).astype(np.float32)
+        # going round the disk, the highs blend back into the lows so there is no hard seam
+        self.bseam = np.zeros(u.shape, np.float32)
+        if c["spectrum_map"] != "radius":
+            self.bseam = np.clip((u - 0.9) / 0.1, 0, 1).astype(np.float32)
+            self.bcol = self.bcol * (1 - self.bseam[..., None]) + cols[0] * self.bseam[..., None]
+        self.bkey = (key, self.key)
+
+    def frame(self, c, dt, energies, level, spec=None):
+        nb = len(energies)
+        bass = float(np.max(energies[1:3])) if nb > 2 else level
+        self.bass = max(bass, self.bass * math.exp(-dt / 0.25))
+        hats = float(energies[min(6, nb - 1)]) if nb else level
+        self.kenv *= math.exp(-dt / 0.2)
+        self.t += dt
+        # Keplerian flow: every ring turns at its own speed, so the streaks wind up
+        ang = self.phd - self.om * (self.t * float(c["flow"]))
+        ia = (np.mod(ang, 2 * np.pi) / (2 * np.pi) * self.tex.shape[1]).astype(int) % self.tex.shape[1]
+        tx = self.tex[self.ir, ia]
+        # the hot spots, drawn into a small (radius, angle) map and looked up per pixel
+        if len(self.cl_r):
+            gl = np.linspace(0, 1, self.cnr, dtype=np.float32)[:, None]
+            ga = np.linspace(0, 2 * np.pi, self.cna, endpoint=False, dtype=np.float32)[None, :]
+            cm = np.zeros((self.cnr, self.cna), np.float32)
+            pos = self.cl_a + self.cl_r ** -1.5 * (self.t * float(c["flow"]))
+            for k in range(len(self.cl_r)):
+                da = np.angle(np.exp(1j * (ga - pos[k]))).astype(np.float32)
+                cm += self.cl_amp[k] * np.exp(-((gl - self.cl_lr[k]) / self.cl_wr[k]) ** 2) * np.exp(-(da / self.cl_wa[k]) ** 2)
+            spots = cm[self.cir, self.cia]
+        else:
+            spots = 0.0
+        heat = float(c["brightness"]) * (0.55 + float(c["bass_heat"]) * self.bass + float(c["kick_flare"]) * self.kenv)
+        base = 1.0 - min(0.85, float(c["spot_brightness"]) * 0.55) if len(self.cl_r) else 1.0
+        I = self.I * tx * heat * base                 # the smooth disk, dimmer when there are hot spots
+        mix = float(c["spectrum_color"]) if spec is not None else 0.0
+        if spec is not None:
+            # each part of the disk glows with its own frequency band
+            sv = spec[self.bi0] * (1 - self.bw) + spec[self.bi0 + 1] * self.bw
+            sv = sv * (1 - self.bseam) + spec[0] * self.bseam
+            I = I * (float(c["spectrum_base"]) + float(c["spectrum_gain"]) * sv)
+        I = I + self.I * heat * spots * float(c["spot_brightness"])
+        if c["sparkle"] and hats > 0.1:
+            I = I * (1 + float(c["sparkle"]) * hats * (np.random.random(I.shape).astype(np.float32) > 0.985))
+        # colour from the observed temperature: deep red - orange - yellow-white - blue-white
+        T = self.Tobs * (1 + 0.15 * self.kenv)
+        stops = np.array([[0.35, 0.05, 0.0], [1.0, 0.35, 0.05], [1.0, 0.75, 0.4], [1.0, 0.97, 0.9],
+                          [0.75, 0.85, 1.0]], np.float32)
+        x = np.clip((T - 0.35) / 0.9, 0, 1) * (len(stops) - 1)
+        i0 = np.minimum(x.astype(int), len(stops) - 2)
+        fr = (x - i0)[..., None]
+        col = stops[i0] * (1 - fr) + stops[i0 + 1] * fr
+        if mix > 0:
+            col = col * (1 - mix) + self.bcol * mix
+        L = col * I[..., None] * float(c["exposure"])
+        L = np.where(self.hit[..., None], L, 0) + self.sky
+        if c["ring"] > 0:
+            # a glowing rim along the photon ring, in the disk's own warm light, lit by the music
+            bc = 3 * math.sqrt(3)
+            rim = np.exp(-((self.bimp - bc * 1.02) / (bc * float(c["ring_width"]))) ** 2)
+            glow = float(c["ring"]) * (0.5 + 0.8 * self.bass + 1.2 * self.kenv)
+            rc_ = np.array(hex_rgb(c["ring_color"]), np.float32) / 255.0
+            L = L + (rim * ~self.front)[..., None] * glow * rc_
+        img = (255 * L / (1 + L)).clip(0, 255).astype(np.uint8)
+        return img
+
+    def draw(self, surf, cfg, energies, dt, level, samples=None, sr=44100):
+        c = cfg["layers"]["blackhole"]
+        W, H = surf.get_size()
+        q = float(c["res"])
+        w, h = max(16, int(W * q)), max(16, int(H * q))
+        key = (w, h, float(c["inclination"]), float(c["view"]), float(c["r_in"]), float(c["r_out"]),
+               float(c["shift"]), float(c["direction"]))
+        if self.key != key:
+            self.build(c, w, h)
+        spec = None
+        if c["spectrum"] and samples is not None:
+            spec = self.spectrum(c, samples, sr, dt)
+            self.band_map(c)
+        img = self.frame(c, dt, energies, level, spec)
+        if c["edge"] and spec is not None:
+            img = self.warp_edge(img, c, spec)
+        small = pygame.image.frombuffer(np.ascontiguousarray(img).tobytes(), (w, h), "RGB")
+        big = pygame.transform.smoothscale(small, (W, H)) if (w, h) != (W, H) else small
+        surf.blit(big, (0, 0), special_flags=pygame.BLEND_RGB_MAX)
+        if c["inner"] and spec is not None:
+            self.draw_inner(surf, c, spec)
+
+    def warp_edge(self, img, c, spec):
+        """Bend the black hole's own inner circle (the shadow's edge and the photon ring) with the music:
+        around the circle each direction follows one frequency band - lows at the top, clockwise to the
+        highs - and the edge bulges where that band is loud. Only a band around the edge moves."""
+        h, w = img.shape[:2]
+        m = min(w, h)
+        if getattr(self, "wkey", None) != (w, h, self.key):
+            cx, cy = w / 2, h / 2 - float(c["shift"]) * m / 2
+            ys, xs = np.mgrid[0:h, 0:w].astype(np.float32)
+            dx, dy = xs - cx, ys - cy
+            self.wr = np.hypot(dx, dy)
+            self.wca = np.where(self.wr > 0, dx / np.maximum(self.wr, 1e-6), 0).astype(np.float32)
+            self.wsa = np.where(self.wr > 0, dy / np.maximum(self.wr, 1e-6), 0).astype(np.float32)
+            th = np.mod(np.arctan2(dy, dx) + math.pi / 2, 2 * math.pi)       # 0 at the top, clockwise
+            self.wu = (th / (2 * math.pi)).astype(np.float32)
+            self.wc = (cx, cy)
+            self.wrc = 3 * math.sqrt(3) * (m / 2) / float(c["view"])         # shadow radius in pixels
+            self.wkey = (w, h, self.key)
+        nb = len(spec)
+        vals = spec.copy()
+        k = max(2, nb // 12)
+        wk = np.linspace(0, 1, k)
+        vals[-k:] = vals[-k:] * (1 - wk) + spec[0] * wk                     # no seam at the top
+        d = np.interp(self.wu * nb, np.arange(nb + 1), np.append(vals, vals[0])).astype(np.float32)
+        rc = self.wrc
+        amt = rc * (float(c["edge_amount"]) * d + float(c["edge_kick"]) * self.kenv)
+        band = np.exp(-((self.wr - rc) / (rc * float(c["edge_width"]))) ** 2)     # only near the edge
+        src = np.maximum(0.0, self.wr - amt * band)
+        sx = np.clip((self.wc[0] + self.wca * src).astype(np.int32), 0, w - 1)
+        sy = np.clip((self.wc[1] + self.wsa * src).astype(np.int32), 0, h - 1)
+        # the front of the disk passes in front of the hole: it is not moved, and nothing is pulled from it
+        fr = self.front
+        src_img = img.copy()
+        src_img[fr] = 0
+        out = src_img[sy, sx]
+        out[fr] = img[fr]
+        return out
+
+    def draw_inner(self, surf, c, spec):
+        """The spectrum around the inside edge of the shadow, peaks pointing inwards; the disk in front
+        still covers it (it is only drawn where the shadow is)."""
+        W, H = surf.get_size()
+        m = min(W, H)
+        if getattr(self, "mkey", None) != (W, H, self.key):
+            sm = pygame.Surface(self.shadow.shape[::-1])
+            a = (self.shadow.T[..., None] * np.array([255, 255, 255], np.uint8)).astype(np.uint8)
+            pygame.surfarray.blit_array(sm, a)
+            self.mask = pygame.transform.smoothscale(sm, (W, H))
+            self.tmp = pygame.Surface((W, H))
+            self.mkey = (W, H, self.key)
+        rc = 3 * math.sqrt(3) * (m / 2) / float(c["view"])       # shadow radius on screen
+        cx, cy = W / 2, H / 2 - float(c["shift"]) * m / 2
+        nb = len(spec)
+        vals = spec.copy()
+        k = max(2, nb // 12)                                   # highs blend back into the lows: no seam
+        wk = np.linspace(0, 1, k)
+        vals[-k:] = vals[-k:] * (1 - wk) + spec[0] * wk
+        cols = np.array([hex_rgb(h) for h in (c["inner_colors"] or c["colors"])], np.float32)
+        u = np.linspace(0, 1, nb)
+        gx = u * (len(cols) - 1)
+        g0 = np.minimum(gx.astype(int), len(cols) - 2)
+        cc = cols[g0] * (1 - (gx - g0))[:, None] + cols[g0 + 1] * (gx - g0)[:, None]
+        cc[-k:] = cc[-k:] * (1 - wk)[:, None] + cols[0] * wk[:, None]
+        ang = -math.pi / 2 + np.arange(nb) * 2 * math.pi / nb
+        r0 = rc * float(c["inner_radius"]) * (1 + 0.04 * self.kenv)
+        ri = r0 - vals * rc * float(c["inner_height"]) * (1 + 0.5 * self.kenv)
+        ca, sa = np.cos(ang), np.sin(ang)
+        ox, oy = cx + ca * r0, cy + sa * r0
+        ix, iy = cx + ca * ri, cy + sa * ri
+        self.tmp.fill((0, 0, 0))
+        lw = max(1, int(2 * m / 720))
+        fade = float(c["inner_brightness"]) * (1 + 0.5 * self.kenv)
+        for i in range(nb):
+            j = (i + 1) % nb
+            b = (0.35 + 0.65 * float(max(vals[i], vals[j]))) * fade
+            col = tuple(int(min(255, q * b)) for q in cc[i])
+            if c["inner_fill"] > 0:
+                fill = tuple(int(min(255, q * b * c["inner_fill"])) for q in cc[i])
+                pygame.draw.polygon(self.tmp, fill, [(ox[i], oy[i]), (ox[j], oy[j]), (ix[j], iy[j]), (ix[i], iy[i])])
+            pygame.draw.line(self.tmp, col, (ix[i], iy[i]), (ix[j], iy[j]), lw)
+        self.tmp.blit(self.mask, (0, 0), special_flags=pygame.BLEND_RGB_MULT)
+        surf.blit(self.tmp, (0, 0), special_flags=pygame.BLEND_RGB_MAX)
+
+
+# ------------------------------------------------ maze: a retro arcade maze-chase driven by the music
+class Maze:
+    """An original arcade maze-chase that plays itself to the music. A glowing spark runs the maze
+    eating pellets; four geometric drones chase it, each moving with its own band (kick, bass, mids,
+    hats). Power orbs make the drones flee. On every kick the whole game hops and the walls blink."""
+
+    DIRS = ((1, 0), (-1, 0), (0, 1), (0, -1))
+
+    def __init__(self):
+        self.key = None
+        self.level = 0
+        self.score = 0
+        self.kenv = 0.0
+        self.env = np.zeros(8, np.float32)
+        self.rings = []
+        self.font = None
+        self.beats = 0
+        # shield on the drop: the kick stops for a while, then comes back steadily
+        self.clock = 0.0
+        self.last_kick = None
+        self.in_break = False
+        self.back = []            # kick times since the break
+        self.shield = 0.0
+        self.shield_total = 1.0
+        self.events = []          # (time, what) - for checking
+
+    # ---------- maze
+    def new_level(self, c):
+        rng = random.Random(self.maze_seed(c) * 1000 + self.level)
+        cols, rows = self.cols, self.rows
+        adj = [set() for _ in range(cols * rows)]
+        idx = lambda x, y: y * cols + x
+
+        def link(a, b):
+            ax, ay = a % cols, a // cols
+            bx, by = b % cols, b // cols
+            adj[a].add(b); adj[b].add(a)
+            ma, mb = idx(cols - 1 - ax, ay), idx(cols - 1 - bx, by)
+            adj[ma].add(mb); adj[mb].add(ma)
+
+        hc = (cols + 1) // 2
+        seen = {idx(hc - 1, rows // 2)}
+        stack = [idx(hc - 1, rows // 2)]
+        while stack:                                   # carve the left half, mirror it to the right
+            a = stack[-1]
+            x, y = a % cols, a // cols
+            nb = [(x + dx, y + dy) for dx, dy in self.DIRS if 0 <= x + dx < hc and 0 <= y + dy < rows]
+            nb = [idx(*p) for p in nb if idx(*p) not in seen]
+            if not nb:
+                stack.pop(); continue
+            b = rng.choice(nb)
+            link(a, b); seen.add(b); stack.append(b)
+        # arcade mazes have loops and no dead ends
+        for y in range(rows):
+            for x in range(hc):
+                a = idx(x, y)
+                if len(adj[a]) <= 1:
+                    opts = [idx(x + dx, y + dy) for dx, dy in self.DIRS
+                            if 0 <= x + dx < cols and 0 <= y + dy < rows and idx(x + dx, y + dy) not in adj[a]]
+                    if opts:
+                        link(a, rng.choice(opts))
+        for _ in range(int(cols * rows * c["loops"])):
+            x, y = rng.randrange(hc), rng.randrange(rows)
+            dx, dy = rng.choice(self.DIRS)
+            if 0 <= x + dx < cols and 0 <= y + dy < rows:
+                link(idx(x, y), idx(x + dx, y + dy))
+        self.adj = adj
+        self.home = idx(cols // 2, rows // 2)
+        self.start = idx(cols // 2, rows - 1)
+        self.pellets = set(range(cols * rows)) - {self.home, self.start}
+        corners = [idx(0, 0), idx(cols - 1, 0), idx(0, rows - 1), idx(cols - 1, rows - 1)]
+        self.orbs = set(corners) if c["orbs"] else set()    # power orbs in the corners (off: only the shield)
+        self.pellets -= self.orbs
+        self.hero = [self.start, self.start, 0.0]
+        self.trail = []
+        self.drones = [[self.home, self.home, 0.0, 0.0] for _ in range(4)]   # from, to, t, delay
+        for i, d in enumerate(self.drones):
+            d[3] = i * 1.2
+        self.power = 0.0
+        self.combo = 1
+
+    def bfs(self, sources):
+        n = self.cols * self.rows
+        dist = np.full(n, 9999, np.int32)
+        q = deque()
+        for s_ in sources:
+            dist[s_] = 0
+            q.append(s_)
+        while q:
+            a = q.popleft()
+            for b in self.adj[a]:
+                if dist[b] > dist[a] + 1:
+                    dist[b] = dist[a] + 1
+                    q.append(b)
+        return dist
+
+    def maze_seed(self, c):
+        """seed = 0: new mazes every run (picked once per run, printed so a run can be repeated)."""
+        sd = int(c["seed"])
+        if sd:
+            return sd
+        if getattr(self, "rseed", None) is None:
+            self.rseed = random.randrange(1, 1000000)
+            print(f"arcade: maze seed {self.rseed} (put seed = {self.rseed} in [layers.maze] to get these mazes again)")
+        return self.rseed
+
+    def kick(self, cfg):
+        c = cfg["layers"]["maze"]
+        self.kenv = 1.0
+        self.beats += 1
+        now = self.clock
+        if self.last_kick is not None and now - self.last_kick > c["break_s"] and not self.in_break:
+            self.in_break = True
+            self.back = []
+            self.events.append((round(self.last_kick, 2), "break"))
+        self.last_kick = now
+        if self.in_break and c["shield"]:
+            # make sure the kick is really back: several kicks in a row, evenly spaced, at a
+            # believable tempo - a single hit or a fill doesn't count
+            self.back.append(now)
+            n = max(2, int(c["confirm_kicks"]))
+            if len(self.back) >= n:
+                iv = np.diff(self.back[-n:])
+                m = float(iv.mean())
+                steady = 0.25 <= iv.min() and iv.max() <= 1.0 and (iv.max() - iv.min()) <= c["steady"] * m
+                if steady:
+                    self.in_break = False
+                    self.shield_total = self.shield = c["shield_beats"] * m
+                    self.power = max(self.power, self.shield)
+                    self.combo = 1
+                    if self.trail:
+                        x, y = self.trail[-1]
+                        for k_ in range(3):
+                            self.rings.append([x, y, -0.12 * k_, tuple(hex_rgb(c["shield_color"]))])
+                    self.events.append((round(now, 2), "shield"))
+                else:
+                    self.back = self.back[-(n - 1):]      # slide: wait for a steady run of kicks
+
+    def pos(self, e):
+        a, b, t = e[0], e[1], e[2]
+        ax, ay = a % self.cols, a // self.cols
+        bx, by = b % self.cols, b // self.cols
+        return ax + (bx - ax) * t, ay + (by - ay) * t
+
+    # ---------- play
+    def step(self, c, dt, level):
+        hero = self.hero
+        # hero: towards the nearest pellet, away from drones that are close (unless powered)
+        dangerous = [d[1] if d[2] > 0.5 else d[0] for d in self.drones if d[3] <= 0]
+        cd = self.bfs(dangerous) if (dangerous and self.power <= 0) else None
+        speed = c["hero_speed"] * (0.55 + 0.9 * min(1.0, level * 1.4) + 0.6 * self.kenv)
+        if self.shield > 0:
+            speed *= c["shield_speed"]
+        hero[2] += speed * dt
+        while hero[2] >= 1:
+            hero[2] -= 1
+            hero[0] = hero[1]
+            a = hero[0]
+            if a in self.pellets:
+                self.pellets.discard(a); self.score += 10
+            if a in self.orbs:
+                self.orbs.discard(a); self.score += 50
+                self.power = c["power_s"]; self.combo = 1
+                self.rings.append([*self.pos(hero), 0.0, (255, 255, 255)])
+            goals = self.pellets | self.orbs
+            if not goals:
+                return "clear"
+            prey = [d[1] if d[2] > 0.5 else d[0] for d in self.drones if d[3] <= 0]
+            if self.shield > 0 and prey:
+                gd = self.bfs(prey)                    # shielded: hunt the drones
+            else:
+                gd = self.bfs(list(goals))
+            opts = list(self.adj[a])
+            def score(b):
+                s_ = -gd[b] * 1.0 + random.random() * 0.3
+                if cd is not None and cd[b] <= 2:
+                    s_ -= 50 - cd[b] * 10
+                if cd is not None:
+                    s_ += min(cd[b], 6) * 0.3
+                return s_
+            hero[1] = max(opts, key=score) if opts else a
+        hp = self.pos(hero)
+        self.trail.append(hp)
+        self.trail = self.trail[-int(c["trail"]):]
+
+        # drones: each moves with its own band; chase the hero, flee when it is powered
+        hd = self.bfs([hero[1] if hero[2] > 0.5 else hero[0]])
+        nb_ = len(self.env)
+        for i, d in enumerate(self.drones):
+            if d[3] > 0:
+                d[3] -= dt
+                continue
+            band = c["drone_bands"][i % len(c["drone_bands"])]
+            e = float(self.env[min(band, nb_ - 1)])
+            sp = c["drone_speed"] * (0.35 + 1.6 * e)
+            if self.power > 0:
+                sp *= 0.55
+            d[2] += sp * dt
+            while d[2] >= 1:
+                d[2] -= 1
+                d[0] = d[1]
+                opts = list(self.adj[d[0]])
+                if not opts:
+                    break
+                if self.power > 0:
+                    d[1] = max(opts, key=lambda b: hd[b] + random.random() * 2)
+                elif random.random() < c["drone_wander"]:
+                    d[1] = random.choice(opts)
+                else:
+                    d[1] = min(opts, key=lambda b: hd[b] + random.random() * 0.5)
+            dp = self.pos(d)
+            if math.hypot(dp[0] - hp[0], dp[1] - hp[1]) < 0.55:
+                if self.power > 0:                     # eaten: back to the middle
+                    self.score += 200 * self.combo; self.combo *= 2
+                    self.rings.append([dp[0], dp[1], 0.0, tuple(hex_rgb(c["drone_colors"][i % 4]))])
+                    d[0] = d[1] = self.home; d[2] = 0.0; d[3] = 2.0
+                else:                                  # caught: flash and start again
+                    self.rings.append([hp[0], hp[1], 0.0, tuple(hex_rgb(c["hero_color"]))])
+                    self.hero = [self.start, self.start, 0.0]
+                    self.trail = []
+                    for j, dd in enumerate(self.drones):
+                        dd[0] = dd[1] = self.home; dd[2] = 0.0; dd[3] = 0.8 + j * 0.8
+                    return "caught"
+        return None
+
+    # ---------- draw
+    def draw(self, surf, cfg, energies, colors, dt, level, t):
+        c = cfg["layers"]["maze"]
+        W, H = surf.get_size()
+        dt = min(dt, 1 / 20)
+        key = (W, H, int(c["cols"]), self.maze_seed(c))
+        if self.key != key:
+            cols = int(c["cols"]) | 1
+            hud = 0.07 if c["hud"] else 0.0
+            rows = max(7, int(round(cols * (H * (0.9 - hud)) / (W * 0.92))))
+            self.cols, self.rows = cols, rows
+            self.level = 0
+            self.new_level(c)
+            self.key = key
+        nb = len(energies)
+        e = np.zeros(8, np.float32)
+        e[:min(8, nb)] = energies[:8]
+        rel = math.exp(-dt / 0.15)
+        self.env = np.where(e > self.env, e, self.env * rel)
+        self.kenv *= math.exp(-dt / max(0.03, c["beat_release"]))
+        self.power = max(0.0, self.power - dt)
+        self.shield = max(0.0, self.shield - dt)
+        self.clock += dt
+        res = self.step(c, dt, level)
+        if res == "clear":
+            self.level += 1
+            self.rings.append([self.cols / 2 - 0.5, self.rows / 2 - 0.5, 0.0, (255, 255, 255)])
+            self.new_level(c)
+
+        # the whole game hops and pulses with the beat
+        cols, rows = self.cols, self.rows
+        hud = 0.07 * H if c["hud"] else 0.0
+        cell = min(W * 0.92 / cols, (H * 0.9 - hud) / rows)
+        k = self.kenv
+        s = cell * (1 + c["jump"] * k)
+        cx, cy = W / 2, H / 2 + hud / 2 - c["hop"] * k * cell
+
+        def P(gx, gy):
+            return (cx + (gx - (cols - 1) / 2) * s, cy + (gy - (rows - 1) / 2) * s)
+
+        def mix(col, f):
+            return tuple(int(max(0, min(255, v * f))) for v in col)
+
+        # walls: a neon double line that blinks on the beat (every Nth beat flips to the second colour)
+        flip = c["flip_every_beats"] and (self.beats // int(c["flip_every_beats"])) % 2 == 1
+        wc = hex_rgb(c["wall_color2"] if flip else c["wall_color"])
+        wb = c["wall_brightness"] * (0.75 + 0.25 * min(1.0, level * 1.5)) + c["blink"] * k
+        lw = max(2, int(s * 0.12))
+        segs = []
+        adj = self.adj
+        for y in range(rows):
+            for x in range(cols):
+                a = y * cols + x
+                if x + 1 >= cols or (a + 1) not in adj[a]:
+                    segs.append(((x + 0.5, y - 0.5), (x + 0.5, y + 0.5)))
+                if y + 1 >= rows or (a + cols) not in adj[a]:
+                    segs.append(((x - 0.5, y + 0.5), (x + 0.5, y + 0.5)))
+                if x == 0:
+                    segs.append(((x - 0.5, y - 0.5), (x - 0.5, y + 0.5)))
+                if y == 0:
+                    segs.append(((x - 0.5, y - 0.5), (x + 0.5, y - 0.5)))
+        outer = mix(wc, 0.55 * wb)
+        inner = mix(tuple(min(255, v + 90) for v in wc), wb)
+        for (p0, p1) in segs:
+            a_, b_ = P(*p0), P(*p1)
+            safe_line(surf, outer, a_, b_, lw)
+        for (p0, p1) in segs:
+            a_, b_ = P(*p0), P(*p1)
+            safe_line(surf, inner, a_, b_, max(1, lw // 3))
+            pygame.draw.circle(surf, outer, (int(a_[0]), int(a_[1])), lw // 2)
+
+        # pellets twinkle with the hats, power orbs pulse with the bass
+        hats = float(self.env[min(6, nb - 1)]) if nb else level
+        bass = float(self.env[min(2, nb - 1)]) if nb else level
+        pc = hex_rgb(c["pellet_color"])
+        pr = max(1, int(s * 0.07 * (1 + 0.4 * hats)))
+        for a in self.pellets:
+            x, y = P(a % cols, a // cols)
+            pygame.draw.circle(surf, mix(pc, 0.7 + 0.5 * hats), (int(x), int(y)), pr)
+        orb = max(2, int(s * (0.16 + 0.08 * bass + 0.06 * k)))
+        if int(t * 4) % 2 == 0 or k > 0.3:
+            for a in self.orbs:
+                x, y = P(a % cols, a // cols)
+                pygame.draw.circle(surf, pc, (int(x), int(y)), orb)
+
+        # drones: spinning polygons with a glowing core, each sized by its band
+        for i, d in enumerate(self.drones):
+            band = c["drone_bands"][i % len(c["drone_bands"])]
+            e_ = float(self.env[min(band, nb - 1)]) if nb else level
+            gx, gy = self.pos(d)
+            x, y = P(gx, gy)
+            col = hex_rgb(c["drone_colors"][i % len(c["drone_colors"])])
+            if self.power > 0:
+                col = (200, 210, 255) if (self.power > 1.5 or int(t * 8) % 2) else (255, 255, 255)
+                col = mix(col, 0.6)
+            sides = 3 + i
+            r = s * (0.32 + 0.1 * e_)
+            rot = t * (1 + 4 * e_) * (1 if i % 2 else -1)
+            pts = [(x + r * math.cos(rot + j * 2 * math.pi / sides), y + r * math.sin(rot + j * 2 * math.pi / sides))
+                   for j in range(sides)]
+            pygame.draw.polygon(surf, col, pts, max(2, int(s * 0.07)))
+            pygame.draw.circle(surf, mix(col, 0.8 + 0.6 * e_), (int(x), int(y)), max(2, int(s * (0.08 + 0.08 * e_))))
+
+        # hero: a spinning four-point spark with a fading trail
+        hc = hex_rgb(c["hero_color"])
+        for j, (gx, gy) in enumerate(self.trail[:-1]):
+            f = (j + 1) / len(self.trail)
+            x, y = P(gx, gy)
+            pygame.draw.circle(surf, mix(hc, 0.5 * f), (int(x), int(y)), max(1, int(s * 0.12 * f)))
+        if self.trail:
+            gx, gy = self.trail[-1]
+            x, y = P(gx, gy)
+            R = s * (0.42 + 0.18 * k)
+            r_ = R * 0.32
+            rot = t * 3
+            pts = []
+            for j in range(8):
+                rr = R if j % 2 == 0 else r_
+                a_ = rot + j * math.pi / 4
+                pts.append((x + rr * math.cos(a_), y + rr * math.sin(a_)))
+            pygame.draw.polygon(surf, hc, pts)
+            pygame.draw.circle(surf, (255, 255, 255), (int(x), int(y)), max(2, int(s * 0.1)))
+            if self.shield > 0:
+                # a spinning bubble of light; blinks when it is about to run out
+                left = self.shield
+                if left > 1.5 or int(t * 10) % 2 == 0:
+                    sc_ = hex_rgb(c["shield_color"])
+                    rad = s * (0.62 + 0.12 * k + 0.04 * math.sin(t * 9))
+                    pygame.draw.circle(surf, mix(sc_, 0.35), (int(x), int(y)), int(rad), max(2, int(s * 0.1)))
+                    for j in range(6):
+                        a0 = t * 4 + j * math.pi / 3
+                        p0 = (x + rad * math.cos(a0), y + rad * math.sin(a0))
+                        p1 = (x + rad * math.cos(a0 + 0.6), y + rad * math.sin(a0 + 0.6))
+                        safe_line(surf, sc_, p0, p1, max(2, int(s * 0.07)))
+
+        # flashes: rings when the spark powers up, eats a drone, gets caught or clears the maze
+        keep = []
+        for rg in self.rings:
+            rg[2] += dt
+            if rg[2] < 0.6:
+                x, y = P(rg[0], rg[1])
+                f = 1 - rg[2] / 0.6
+                pygame.draw.circle(surf, mix(rg[3], f), (int(x), int(y)), int(s * (0.4 + 3 * rg[2])), max(1, int(s * 0.08)))
+                keep.append(rg)
+        self.rings = keep
+
+        if c["hud"]:
+            if self.font is None or self.font[0] != int(hud * 0.6):
+                self.font = (int(hud * 0.6), pygame.font.Font(None, max(10, int(hud * 0.6))))
+            f = self.font[1]
+            col = mix(hex_rgb(c["hud_color"]), 0.85 + 0.3 * k)
+            txt = f.render(f"SCORE {self.score:06d}", True, col)
+            surf.blit(txt, (int(W * 0.05), int(hud * 0.3 - c["hop"] * k * cell)))
+            txt = f.render(f"LEVEL {self.level + 1}", True, col)
+            surf.blit(txt, (int(W * 0.95 - txt.get_width()), int(hud * 0.3 - c["hop"] * k * cell)))
+            if self.shield > 0 and (self.shield > 1.5 or int(t * 10) % 2 == 0):
+                txt = f.render("SHIELD", True, hex_rgb(c["shield_color"]))
+                surf.blit(txt, (int(W / 2 - txt.get_width() / 2), int(hud * 0.3 - c["hop"] * k * cell)))
+
+
+# ------------------------------------------------ converge: Collatz threads flowing into one point
+class Converge:
+    """Every thread is the Collatz path of a number down to 1: from the bright point outwards, each
+    step bends one way when the number is even and the other way when it is odd. All threads obey the
+    same rule, so they bundle into a coral-like tree and swing together when the angles change (on
+    each beat). Glowing dots run along the threads into the point, each colour group driven by one
+    frequency band."""
+
+    def __init__(self):
+        self.key = None
+        self.kicks = 0
+        self.kenv = 0.0
+        self.env = np.zeros(8, np.float32)
+        self.ang = None          # current [even, odd, rotation]
+        self.tgt = None
+        self.sign = 1.0
+        self.fit = None
+        self.root_flash = 0.0
+
+    def build(self, c):
+        rng = np.random.default_rng(int(c["seed"]))
+        P = int(c["paths"])
+        maxn = max(P + 2, int(c["max_n"]))
+        starts = rng.choice(np.arange(2, maxn + 1), size=P, replace=False)
+        smax = int(c["max_steps"])
+        ids, parent, paths = {1: 0}, [-1], []
+        vals = [1]
+        for n in starts:
+            seq = []
+            v = int(n)
+            while v != 1:
+                seq.append(v)
+                v = v // 2 if v % 2 == 0 else 3 * v + 1
+            seq = seq[::-1][:smax]                     # from 1 outwards
+            prev = 0
+            node_path = [0]
+            for v in seq:
+                if v not in ids:
+                    ids[v] = len(vals)
+                    vals.append(v)
+                    parent.append(prev)
+                prev = ids[v]
+                node_path.append(prev)
+            paths.append(node_path)
+        N = len(vals)
+        self.vals = np.array(vals, np.int64)
+        self.parent = np.array(parent, np.int64)
+        self.even = (self.vals % 2 == 0)
+        depth = np.zeros(N, np.int64)
+        for i in range(1, N):                          # parents are always created before children
+            depth[i] = depth[self.parent[i]] + 1
+        self.depth = depth
+        order = np.argsort(depth, kind="stable")
+        self.levels = [order[depth[order] == d] for d in range(1, depth.max() + 1)]
+        L = max(len(p) for p in paths)
+        self.plen = np.array([len(p) for p in paths], np.int64)
+        self.pnodes = np.zeros((P, L), np.int64)
+        for i, p in enumerate(paths):
+            self.pnodes[i, :len(p)] = p
+        # how many threads run through each node (the trunk gets brighter)
+        cnt = np.bincount(self.pnodes[self.pnodes > 0].ravel(), minlength=N).astype(np.float32)
+        cnt[0] = P
+        self.count = cnt
+        self.N, self.P = N, P
+        # colour order: sort the threads by where their tips point, so neighbours get similar colours
+        pos = self.layout(c["even_angle"], c["odd_angle"], 0.0)
+        tip = pos[self.pnodes[np.arange(P), self.plen - 1]]
+        rank = np.argsort(np.argsort(np.arctan2(tip[:, 1], tip[:, 0])))
+        u_path = rank / max(1, P - 1)
+        su = np.zeros(N, np.float32)
+        m = np.arange(L)[None, :] < self.plen[:, None]
+        np.add.at(su, self.pnodes[m], np.broadcast_to(u_path[:, None], (P, L))[m])
+        self.u = np.where(cnt > 0, su / np.maximum(cnt, 1), 0.5).astype(np.float32)
+        self.u[0] = 0.5
+        self.path_u = u_path.astype(np.float32)
+        # dots
+        D = int(c["dots"])
+        self.dp = rng.integers(0, P, D)
+        self.ds = rng.random(D) * (self.plen[self.dp] - 1)
+        self.key = (P, maxn, smax, int(c["seed"]), D)
+
+    def layout(self, ea, oa, rot):
+        """Node positions for the given even/odd bend angles (radians) and overall rotation."""
+        N = self.N
+        th = np.zeros(N, np.float64)
+        pos = np.zeros((N, 2), np.float64)
+        th[0] = math.pi / 2 + rot
+        turn = np.where(self.even, ea, -oa)
+        for lv in self.levels:
+            p = self.parent[lv]
+            th[lv] = th[p] + turn[lv]
+            pos[lv, 0] = pos[p, 0] + np.cos(th[lv])
+            pos[lv, 1] = pos[p, 1] + np.sin(th[lv])
+        self.th = th
+        return pos
+
+    def kick(self, cfg):
+        c = cfg["layers"]["converge"]
+        self.kicks += 1
+        self.kenv = 1.0
+        if self.tgt is None:
+            return
+        every = int(c["change_every_kicks"])
+        if every and self.kicks % every == 0:
+            fl = int(c["flip_every_kicks"])
+            if fl and (self.kicks // every) % fl == 0:
+                self.sign = -self.sign                   # curl the other way: the whole tree unfurls and turns over
+            var = float(c["variation"])
+            r = random.uniform
+            self.tgt = np.array([c["even_angle"] * r(1 - var, 1 + var) * self.sign,
+                                 c["odd_angle"] * r(1 - var, 1 + var) * self.sign,
+                                 r(-1, 1) * c["rotate"]], np.float64)
+
+    @staticmethod
+    def gradient(cols, u):
+        cols = np.asarray(cols, np.float32)
+        x = np.clip(u, 0, 1) * (len(cols) - 1)
+        i = np.minimum(x.astype(np.int64), len(cols) - 2)
+        f = (x - i)[:, None]
+        return cols[i] * (1 - f) + cols[i + 1] * f
+
+    def draw(self, surf, cfg, energies, colors, dt, level, t):
+        c = cfg["layers"]["converge"]
+        W, H = surf.get_size()
+        key = (int(c["paths"]), max(int(c["paths"]) + 2, int(c["max_n"])), int(c["max_steps"]), int(c["seed"]), int(c["dots"]))
+        if self.key != key:
+            self.build(c)
+        dt = min(dt, 1 / 20)
+        nb = len(energies)
+        e = np.zeros(8, np.float32)
+        e[:min(8, nb)] = energies[:8]
+        rel = math.exp(-dt / max(0.02, c["release"]))
+        self.env = np.where(e > self.env, e, self.env * rel)
+        self.kenv *= math.exp(-dt / 0.25)
+        bass = float(self.env[min(1, nb - 1)]) if nb else level
+
+        base = np.array([c["even_angle"], c["odd_angle"], 0.0], np.float64)
+        if self.tgt is None:
+            self.tgt = base.copy()
+            self.ang = base.copy()
+        k = 1 - math.exp(-dt / max(0.02, c["morph_s"]))
+        self.ang += (self.tgt - self.ang) * k
+        curl = 1 + c["bass_curl"] * bass
+        pos = self.layout(self.ang[0] * curl, self.ang[1] * curl, self.ang[2])
+
+        # the threads move with the music: a slow wave from the bass sways the whole bundle, and each
+        # colour group vibrates like a plucked string with its own band (hats = fast, fine shimmer).
+        # The point stays still, the tips move most.
+        if c["sway"] or c["vibrate"]:
+            if getattr(self, "_dmax", None) is None or len(self.depth) != len(pos):
+                self._dmax = max(1, self.depth.max())
+                self._grp = np.minimum((self.u * 7).astype(np.int64), 6)
+            dn = self.depth / self._dmax
+            amp = dn ** 1.3
+            nbands = max(1, min(7, nb))
+            eb = self.env[np.minimum(self._grp, nbands - 1)]
+            hz = 6 + 4 * self._grp                              # higher bands vibrate faster
+            off = c["sway"] * (0.25 + 1.2 * bass + 0.8 * self.kenv) * np.sin(self.depth * 0.06 - t * 2.2) \
+                + c["vibrate"] * eb ** 1.2 * np.sin(self.depth * 0.5 - t * hz + self._grp * 1.7)
+            off = off * amp * 3.0
+            pos = pos + np.stack([-np.sin(self.th), np.cos(self.th)], 1) * off[:, None]
+
+        # fit the whole tree on screen (smoothly), the point stays where the tree puts it
+        lo, hi = pos.min(0), pos.max(0)
+        size = np.maximum(hi - lo, 1e-3)
+        sc = c["fit"] * min(W / size[0], H / size[1])
+        ctr = (lo + hi) / 2
+        cur = np.array([sc, ctr[0], ctr[1]])
+        if self.fit is None:
+            self.fit = cur
+        self.fit += (cur - self.fit) * (1 - math.exp(-dt / max(0.05, c["fit_s"])))
+        # never let the tree spill off the screen, even while the view is still catching up
+        m_ = 0.05 * min(W, H)
+        self.fit[0] = min(self.fit[0], min((W - 2 * m_) / size[0], (H - 2 * m_) / size[1]))
+        hx, hy = (W / 2 - m_) / self.fit[0], (H / 2 - m_) / self.fit[0]
+        self.fit[1] = min(max(self.fit[1], hi[0] - hx), lo[0] + hx)
+        self.fit[2] = min(max(self.fit[2], hi[1] - hy), lo[1] + hy)
+        sc, cx, cy = self.fit
+        sx = W / 2 + (pos[:, 0] - cx) * sc
+        sy = H / 2 - (pos[:, 1] - cy) * sc
+
+        cols = [hex_rgb(h) for h in c["colors"]] if c["colors"] else colors
+        rgb_node = self.gradient(cols, self.u) / 255.0
+        WH = W * H
+        acc = np.zeros((3, WH), np.float32)
+        norm = min(4.0, dt * 60) * (min(W, H) / 600)
+
+        # threads: one line per node to its parent, brighter where many threads share it
+        ch = np.arange(1, self.N)
+        par = self.parent[ch]
+        x0, y0, x1, y1 = sx[par], sy[par], sx[ch], sy[ch]
+        seg = np.hypot(x1 - x0, y1 - y0)
+        S = int(min(40, max(2, np.percentile(seg, 95) / 0.9)))
+        a = (np.arange(S, dtype=np.float32) + 0.5) / S
+        px = (x0[None] + (x1 - x0)[None] * a[:, None]).astype(np.int32).ravel()
+        py = (y0[None] + (y1 - y0)[None] * a[:, None]).astype(np.int32).ravel()
+        dens = np.maximum(seg, 0.5) / (0.9 * S)
+        w = (np.sqrt(self.count[ch]) ** c["trunk"] / max(1.0, math.sqrt(self.P) ** c["trunk"]) * 2 + 0.45) * dens
+        w = w * c["line_brightness"] * (0.6 + 0.4 * min(1.0, level * 1.5) + 0.5 * self.kenv) * norm
+        W_ = np.broadcast_to(w, (S, len(ch))).ravel()
+        ok = (px >= 0) & (px < W) & (py >= 0) & (py < H)
+        idx = py[ok].astype(np.int64) * W + px[ok]
+        Wk = W_[ok]
+        cc = np.broadcast_to(rgb_node[ch][None], (S, len(ch), 3)).reshape(-1, 3)[ok]
+        for j in range(3):
+            acc[j] += np.bincount(idx, weights=Wk * cc[:, j], minlength=WH)
+
+        # dots flowing along the threads into the point; each colour group listens to one band
+        band = np.minimum((self.path_u[self.dp] * 7).astype(np.int64), 6)
+        nbands = max(1, min(7, nb))
+        en = self.env[np.minimum(band, nbands - 1)]
+        speed = c["dot_speed"] + c["dot_boost"] * en ** 1.5 + c["kick_boost"] * self.kenv ** 2
+        self.ds -= speed * dt
+        done = self.ds <= 0
+        if done.any():
+            self.root_flash = min(3.0, self.root_flash + done.sum() * 0.02)
+            nd = int(done.sum())
+            self.dp[done] = np.random.randint(0, self.P, nd)
+            self.ds[done] = (self.plen[self.dp[done]] - 1) * np.random.uniform(0.6, 1.0, nd)
+        i0 = np.floor(self.ds).astype(np.int64)
+        fr = (self.ds - i0)[:, None]
+        n0 = self.pnodes[self.dp, i0]
+        n1 = self.pnodes[self.dp, np.minimum(i0 + 1, self.plen[self.dp] - 1)]
+        dx = sx[n0] * (1 - fr[:, 0]) + sx[n1] * fr[:, 0]
+        dy = sy[n0] * (1 - fr[:, 0]) + sy[n1] * fr[:, 0]
+        dcol = self.gradient(cols, self.path_u[self.dp]) / 255.0 * 0.8 + 0.2
+        db = c["dot_brightness"] * (0.5 + 1.5 * en + self.kenv) * norm * 4
+        rad = max(1, int(round(c["dot_size"] * min(W, H) / 720)))
+        offs = [(ox, oy, 1.0 / (1 + ox * ox + oy * oy)) for ox in range(-rad, rad + 1)
+                for oy in range(-rad, rad + 1) if ox * ox + oy * oy <= rad * rad + 1]
+        bx, by = dx.astype(np.int32), dy.astype(np.int32)
+        PX = np.concatenate([bx + o[0] for o in offs])
+        PY = np.concatenate([by + o[1] for o in offs])
+        WB = np.concatenate([db * o[2] for o in offs])
+        CB = np.concatenate([dcol] * len(offs))
+        ok = (PX >= 0) & (PX < W) & (PY >= 0) & (PY < H)
+        idx = PY[ok].astype(np.int64) * W + PX[ok]
+        for j in range(3):
+            acc[j] += np.bincount(idx, weights=WB[ok] * CB[ok, j], minlength=WH)
+
+        # the point: a warm glow that flashes as dots arrive and on kicks
+        self.root_flash *= math.exp(-dt / 0.15)
+        g = c["root_glow"] * (0.6 + 0.8 * self.kenv + 0.4 * self.root_flash)
+        r = max(2.0, c["root_size"] * min(W, H) / 100 * (1 + 0.5 * self.kenv))
+        rx, ry = sx[0], sy[0]
+        R = int(r * 3)
+        gx, gy = np.meshgrid(np.arange(-R, R + 1), np.arange(-R, R + 1))
+        gw = np.exp(-(gx * gx + gy * gy) / (2 * r * r)).ravel() * g * 3
+        GX, GY = (gx.ravel() + int(rx)), (gy.ravel() + int(ry))
+        ok = (GX >= 0) & (GX < W) & (GY >= 0) & (GY < H)
+        idx = GY[ok].astype(np.int64) * W + GX[ok]
+        rc = np.array(hex_rgb(c["root_color"]), np.float32) / 255.0
+        for j in range(3):
+            acc[j] += np.bincount(idx, weights=gw[ok] * rc[j], minlength=WH)
+
+        lum = acc * np.float32(c["exposure"])
+        m = lum.max(0)
+        img = (255 * np.minimum(1, lum / (1 + m) * (1 + 0.25 * np.minimum(m, 2)))).astype(np.uint8)   # keeps the colours
+        frame = pygame.image.frombuffer(np.ascontiguousarray(img.T.reshape(H, W, 3)).tobytes(), (W, H), "RGB")
+        surf.blit(frame, (0, 0), special_flags=pygame.BLEND_RGB_MAX)
+
+
+# ------------------------------------------------ tendrils: flow-field strands
+TEN_FORMS = ["core", "shell", "ring", "line", "column", "cross", "spiral", "torus", "helix", "rose", "knot",
+             "atom", "saturn", "cube", "star", "wave", "lissajous", "cone", "twin", "galaxy", "petals",
+             "grid", "dna", "seed", "heart", "heart3d"]
+
+
+class Tendrils:
+    """Long thin strands traced through a swirling 3D flow field, growing out of a seed shape.
+    Their length follows the music (hits shoot them out, quiet pulls them back), the mids twist
+    them, every kick picks a new seed shape and angle, and the brightness is gated by the hits."""
+
+    def __init__(self):
+        self.form = "core"
+        self.kicks = 0
+        self.t = 0.0
+        self.yaw = 0.0
+        self.pitch_off = 0.0
+        self.rot = np.eye(3, dtype=np.float32)
+        self.env = np.zeros(4, np.float32)
+        self.kenv = 0.0
+        self.reach = 0.3
+        self.n = 0
+        self.last_dots = None      # screen positions of the dots in the previous frame
+        self.bridge_from = None    # dots of the previous shape, joined to the new one after a kick
+        self.bridge = 0.0
+
+    def reset(self, n):
+        rng = np.random.default_rng(11)
+        self.n = n
+        self.u = rng.random((n, 3)).astype(np.float32)
+        d = rng.normal(size=(n, 3)).astype(np.float32)
+        self.dir = d / (np.linalg.norm(d, axis=1, keepdims=True) + 1e-6)
+        self.len = (0.35 + 0.65 * rng.random(n) ** 0.7).astype(np.float32)     # each strand its own length
+        self.bias = rng.normal(size=(n, 3)).astype(np.float32) * 0.6
+
+    def roll(self):
+        """New random proportions for the current shape, so a shape never looks quite the same twice."""
+        r = random.random
+        self.p = {"a": r(), "b": r(), "c": r(), "k": random.randint(2, 7), "m": random.randint(1, 4),
+                  "q": random.choice([(2, 3), (3, 2), (2, 5), (3, 4), (3, 5), (1, 2), (5, 4)])}
+
+    def seeds(self, c):
+        u1, u2, u3 = self.u[:, 0], self.u[:, 1], self.u[:, 2]
+        tau = 2 * np.pi
+        r0 = c["core"]
+        f = self.form
+        p = getattr(self, "p", None) or {"a": 0.5, "b": 0.5, "c": 0.5, "k": 3, "m": 2, "q": (2, 3)}
+        A, B, C, K, M = p["a"], p["b"], p["c"], p["k"], p["m"]
+        z = np.zeros_like(u1)
+
+        def st(x, y, w):
+            return np.stack([x, y, w], 1).astype(np.float32)
+
+        if f == "shell":
+            return self.dir * (0.3 + 0.3 * A)
+        if f == "ring":
+            a = tau * u1
+            R = 0.3 + 0.25 * A
+            return st(np.cos(a) * R, (u2 - 0.5) * 0.03, np.sin(a) * R * (0.6 + 0.4 * B))
+        if f == "line":
+            return st((u1 * 2 - 1) * (0.5 + 0.4 * A), (u2 - 0.5) * 0.04, (u3 - 0.5) * 0.04)
+        if f == "column":
+            a = tau * u1
+            R = 0.12 + 0.2 * A
+            return st(np.cos(a) * R, (u2 - 0.5) * (0.6 + 0.6 * B), np.sin(a) * R)
+        if f == "cross":
+            k = (u3 * 3).astype(int)
+            v = (u1 * 2 - 1) * 0.7
+            return np.where(k[:, None] == 0, st(v, z, z), np.where(k[:, None] == 1, st(z, v, z), st(z, z, v)))
+        if f == "spiral":
+            r = u1 * 0.55
+            a = tau * u2 * 0 + r * (8 + 14 * A) + tau * (u2 * M).astype(int) / M
+            return st(np.cos(a) * r, (u3 - 0.5) * 0.05, np.sin(a) * r)
+        if f == "torus":
+            a, b = tau * u1, tau * u2
+            R, r = 0.32 + 0.12 * A, 0.08 + 0.12 * B
+            return st((R + r * np.cos(b)) * np.cos(a), r * np.sin(b), (R + r * np.cos(b)) * np.sin(a))
+        if f == "helix":
+            t = u1 * 2 - 1
+            a = t * tau * (1 + 2 * A) + np.pi * (u2 < 0.5)
+            R = 0.15 + 0.15 * B
+            return st(np.cos(a) * R, t * 0.6, np.sin(a) * R)
+        if f == "rose":
+            a = tau * u1
+            r = 0.5 * np.abs(np.cos(K * a / 2 if K % 2 == 0 else K * a))
+            return st(np.cos(a) * r, (u2 - 0.5) * 0.04, np.sin(a) * r)
+        if f == "knot":
+            pq = p["q"]
+            a = tau * u1 * pq[0] if pq[0] > 1 else tau * u1
+            pp, qq = pq
+            t = tau * u1
+            r = 0.28 + 0.12 * np.cos(qq * t)
+            return st(r * np.cos(pp * t), 0.12 * np.sin(qq * t), r * np.sin(pp * t))
+        if f == "atom":
+            k = (u2 * 3).astype(int)
+            a = tau * u1
+            ring = st(np.cos(a) * 0.45, z, np.sin(a) * 0.18)
+            out = ring.copy()
+            for i, ang in enumerate((0.0, tau / 3, 2 * tau / 3)):
+                ca, sa = math.cos(ang + A), math.sin(ang + A)
+                rot = st(ring[:, 0] * ca - ring[:, 1] * sa, ring[:, 0] * sa + ring[:, 1] * ca, ring[:, 2])
+                rot = st(rot[:, 0], rot[:, 1] * math.cos(ang) - rot[:, 2] * math.sin(ang),
+                         rot[:, 1] * math.sin(ang) + rot[:, 2] * math.cos(ang))
+                out = np.where((k == i)[:, None], rot, out)
+            return np.where((u3 < 0.15)[:, None], self.dir * 0.06, out)
+        if f == "saturn":
+            a = tau * u1
+            R = 0.35 + 0.15 * A
+            ring = st(np.cos(a) * R, (u2 - 0.5) * 0.02, np.sin(a) * R)
+            return np.where((u3 < 0.4)[:, None], self.dir * (0.12 + 0.08 * B), ring)
+        if f == "cube":
+            # points on the 12 edges of a cube
+            e = (u2 * 12).astype(int)
+            t = u1 * 2 - 1
+            s1 = np.where(e % 2 == 0, -1.0, 1.0)
+            s2 = np.where((e // 2) % 2 == 0, -1.0, 1.0)
+            ax = e // 4
+            h = 0.3 + 0.1 * A
+            x = np.where(ax == 0, t, s1) * h
+            y = np.where(ax == 1, t, np.where(ax == 0, s1, s2)) * h
+            w = np.where(ax == 2, t, s2) * h
+            return st(x, y, w)
+        if f == "star":
+            # spikes from the middle out to K+2 points spread over a sphere
+            n_sp = K + 2
+            g = np.arange(n_sp)
+            phi = np.arccos(1 - 2 * (g + 0.5) / n_sp)
+            th = np.pi * (1 + 5 ** 0.5) * g + A * tau
+            tips = np.stack([np.sin(phi) * np.cos(th), np.cos(phi), np.sin(phi) * np.sin(th)], 1)
+            pick = (u2 * n_sp).astype(int)
+            return (tips[pick] * (u1 ** 0.7 * (0.45 + 0.15 * B))[:, None]).astype(np.float32)
+        if f == "wave":
+            x = u1 * 2 - 1
+            w = u2 * 2 - 1
+            y = 0.15 * np.sin(x * (2 + 4 * A) * np.pi + B * tau) * np.cos(w * (1 + 3 * C) * np.pi)
+            return st(x * 0.55, y, w * 0.55)
+        if f == "lissajous":
+            t = tau * u1
+            pq = p["q"]
+            return st(0.45 * np.sin(pq[0] * t + A * tau), 0.45 * np.sin(pq[1] * t), 0.2 * np.cos((pq[0] + pq[1]) * t))
+        if f == "cone":
+            h = u1
+            a = tau * u2
+            r = h * (0.25 + 0.2 * A)
+            return st(np.cos(a) * r, (h - 0.5) * 0.9, np.sin(a) * r)
+        if f == "twin":
+            a = tau * u1
+            R = 0.22 + 0.1 * A
+            side = np.where(u2 < 0.5, -1.0, 1.0)
+            return st(np.cos(a) * R + side * (0.2 + 0.15 * B), np.sin(a) * R * (u3 < 2), (u3 - 0.5) * 0.03)
+        if f == "galaxy":
+            arms = M + 1
+            r = u1 ** 0.8 * 0.6
+            a = tau * (u2 * arms).astype(int) / arms + r * (5 + 6 * A) + (u3 - 0.5) * 0.4
+            return st(np.cos(a) * r, (u3 - 0.5) * 0.04 * (1 - r), np.sin(a) * r)
+        if f == "petals":
+            # K petal loops arranged around the centre in 3D
+            k = (u2 * K).astype(int)
+            a = tau * u1
+            ang = tau * k / K
+            px_ = 0.18 * (1 - np.cos(a))
+            py_ = 0.12 * np.sin(a)
+            return st(px_ * np.cos(ang) - py_ * np.sin(ang) * 0.3, py_ * (0.5 + B), px_ * np.sin(ang) + py_ * np.cos(ang) * 0.3)
+        if f == "grid":
+            g = 3 + (K % 3)
+            gx = ((u1 * g).astype(int) + 0.5) / g * 2 - 1
+            gz = ((u2 * g).astype(int) + 0.5) / g * 2 - 1
+            return st(gx * 0.5, (u3 - 0.5) * 0.04, gz * 0.5)
+        if f == "dna":
+            t = u1 * 2 - 1
+            a = t * tau * (1.5 + A)
+            rung = u2 < 0.3
+            s = np.where(rung, u3 * 2 - 1, np.where(u2 < 0.65, 1.0, -1.0))
+            return st(np.cos(a) * 0.18 * s, t * 0.65, np.sin(a) * 0.18 * s)
+        if f == "heart":
+            # a puffy heart: most strands start on the outline, the rest on smaller hearts inside
+            # that bulge out to the front and back, so it shows its volume when it swings
+            t = tau * u1
+            hx = 16 * np.sin(t) ** 3
+            hy = 13 * np.cos(t) - 5 * np.cos(2 * t) - 2 * np.cos(3 * t) - np.cos(4 * t)
+            sc = np.where(u2 < 0.6, 1.0, 0.2 + 0.75 * u3)
+            side = np.where(u3 * 1000 % 1 < 0.5, -1.0, 1.0)
+            hz = side * 0.16 * np.sqrt(np.maximum(0.0, 1 - sc * sc))
+            k = 0.55 / 17
+            return st(hx * k * sc, (hy + 2.5) * k * sc, hz)
+        if f == "heart3d":
+            # a solid 3D heart: 65% of the strands start on its surface, the rest from inside it
+            surf_, vol_ = self._heart(len(u1))
+            return np.where((u2 < 0.65)[:, None], surf_, vol_)
+        if f == "seed":
+            # sunflower / phyllotaxis disc
+            i = u1
+            a = i * len(u1) * 2.39996
+            r = np.sqrt(i) * (0.4 + 0.15 * A)
+            return st(np.cos(a) * r, (r ** 2) * (B - 0.5) * 0.8, np.sin(a) * r)
+        return self.dir * ((r0 * (0.6 + 0.8 * A)) * u1 ** 0.5)[:, None]  # core: a dense knot in the middle
+
+    def kick(self, cfg):
+        c = cfg["layers"]["tendrils"]
+        self.kicks += 1
+        self.kenv = 1.0
+        self.kick_t = getattr(self, "now", 0.0)
+        every = int(c["change_every_kicks"])
+        forms = [f for f in c["formations"] if f in TEN_FORMS] or ["core"]
+        if every and self.kicks % every == 0:
+            if len(forms) > 1:
+                # shuffle-bag: go through every shape once before any comes back
+                bag = getattr(self, "bag", None)
+                if not bag or set(bag) - set(forms):
+                    bag = list(forms)
+                    random.shuffle(bag)
+                    if bag[-1] == self.form and len(bag) > 1:
+                        bag[0], bag[-1] = bag[-1], bag[0]
+                self.form = bag.pop()
+                self.bag = bag
+            self.roll()
+            if c["bridge"] and self.last_dots is not None:
+                self.bridge_from = self.last_dots.copy()
+                self.bridge = 1.0
+            if c["jump"]:
+                q = np.random.normal(size=4)
+                q /= np.linalg.norm(q)
+                w, x, y, z = q
+                self.rot = np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
+                                     [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+                                     [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]],
+                                    np.float32)
+                self.yaw += random.uniform(0.5, 2.0) * random.choice([-1, 1])
+                self.pitch_off = random.uniform(-0.45, 0.45)
+            self.t += random.uniform(3, 9)      # jump the flow pattern too: new strand shapes
+
+    @staticmethod
+    def _heart_radius(d):
+        """Distance from the middle to the surface of the 3D heart along each direction d (bisection)."""
+        lo = np.zeros(len(d), np.float32)
+        hi = np.full(len(d), 2.0, np.float32)
+        for _ in range(22):
+            m = (lo + hi) / 2
+            x, y, z = d[:, 0] * m, d[:, 1] * m, d[:, 2] * m
+            # classic heart surface (z up, y = depth): (x² + 9/4 y² + z² − 1)³ − x²z³ − 9/80 y²z³ = 0
+            f = (x * x + 2.25 * y * y + z * z - 1) ** 3 - x * x * z ** 3 - 0.1125 * y * y * z ** 3
+            inside = f < 0
+            lo = np.where(inside, m, lo)
+            hi = np.where(inside, hi, m)
+        return lo
+
+    def _heart(self, n, seed=5):
+        """n points on the surface and n points filling the volume of a 3D heart (cached)."""
+        key = (n, seed)
+        cache = getattr(self, "_heart_cache", {})
+        if key not in cache:
+            rng = np.random.default_rng(seed)
+            d = rng.normal(size=(n, 3)).astype(np.float32)
+            d /= np.linalg.norm(d, axis=1, keepdims=True) + 1e-6
+            r = self._heart_radius(d)
+            k = 0.42
+            def to_scene(p):                       # heart z is up, y is depth -> our y up, z depth
+                return np.stack([p[:, 0], p[:, 2] - 0.1, p[:, 1]], 1).astype(np.float32) * k
+            surf_ = to_scene(d * r[:, None])
+            # fill the volume evenly: random points in a box, keep the ones inside the heart
+            vols = []
+            while sum(len(v) for v in vols) < n:
+                q = (rng.random((n * 3, 3)).astype(np.float32) * 2 - 1) * np.array([1.2, 0.75, 1.3], np.float32)
+                x, y, z = q[:, 0], q[:, 1], q[:, 2]
+                f = (x * x + 2.25 * y * y + z * z - 1) ** 3 - x * x * z ** 3 - 0.1125 * y * y * z ** 3
+                vols.append(q[f < 0])
+            vol_ = to_scene(np.concatenate(vols)[:n])
+            cache[key] = (surf_, vol_)
+            self._heart_cache = cache
+        return cache[key]
+
+    def _heart_outline(self, n):
+        """n evenly spaced points along the heart's edge (its widest outline, front view)."""
+        cache = getattr(self, "_outline_cache", {})
+        if n not in cache:
+            a = np.linspace(0, 2 * np.pi, 4000, endpoint=False).astype(np.float32)
+            d = np.stack([np.cos(a), np.zeros_like(a), np.sin(a)], 1)
+            r = self._heart_radius(d)
+            p = d * r[:, None]
+            seg = np.linalg.norm(np.roll(p, -1, 0) - p, axis=1)
+            cum = np.concatenate([[0], np.cumsum(seg)])
+            want = np.linspace(0, cum[-1], n, endpoint=False)
+            idx = np.searchsorted(cum, want, side="right") - 1
+            q = p[np.clip(idx, 0, len(p) - 1)]
+            cache[n] = (np.stack([q[:, 0], q[:, 2] - 0.1, q[:, 1]], 1) * 0.42).astype(np.float32)
+            self._outline_cache = cache
+        return cache[n]
+
+    @staticmethod
+    def _lines(x0, y0, x1, y1, w, W, H):
+        """Sample points along straight lines for splatting; returns pixel index + weight."""
+        L = np.hypot(x1 - x0, y1 - y0)
+        if len(L) == 0:
+            return np.zeros(0, np.int64), np.zeros(0, np.float32)
+        S = int(min(600, max(8, L.max() / 1.2)))
+        a = (np.arange(S, dtype=np.float32) + 0.5) / S
+        px = (x0[None] + (x1 - x0)[None] * a[:, None]).astype(np.int32).ravel()
+        py = (y0[None] + (y1 - y0)[None] * a[:, None]).astype(np.int32).ravel()
+        wt = np.broadcast_to(w * np.maximum(L, 1.0) / (1.2 * S), (S, len(L))).ravel()
+        ok = (px >= 0) & (px < W) & (py >= 0) & (py < H)
+        return py[ok].astype(np.int64) * W + px[ok], wt[ok]
+
+    @staticmethod
+    def _curl(p, s, tt):
+        x, y, z = p[:, 0] * s, p[:, 1] * s, p[:, 2] * s
+        return np.stack([-1.1 * np.sin(1.1 * y + 0.3 * tt) - np.cos(z + 0.6 * tt),
+                         -1.3 * np.sin(1.3 * z - 0.5 * tt) - np.cos(x - 0.8 * tt),
+                         -1.2 * np.sin(1.2 * x + 0.4 * tt) - np.cos(y + 0.7 * tt)], 1)
+
+    def draw(self, surf, cfg, energies, colors, dt, level, t):
+        c = cfg["layers"]["tendrils"]
+        W, H = surf.get_size()
+        n = int(c["count"])
+        if self.n != n:
+            self.reset(n)
+        dt = min(dt, 1 / 20)
+        nb = len(energies)
+        bass = float(energies[min(1, nb - 1)]) if nb else level
+        mid = float(np.mean(energies[2:5])) if nb > 4 else level
+        high = float(energies[min(5, nb - 1)]) if nb else level
+        rel = math.exp(-dt / max(0.02, c["release"]))
+        now = np.array([bass, mid, high, level], np.float32)
+        self.env = np.where(now > self.env, now, self.env * rel)
+        self.kenv *= math.exp(-dt / max(0.03, c["gate_release"]))
+        react = float(c["react"])
+        # hits = kicks and bass punches (not the overall loudness, so it can fall back to dark)
+        hit = min(1.0, max(self.kenv, self.env[0] * c["bass_gate"]))
+        # strands reach out on hits and pull back in between (smoothly, so they don't flicker)
+        rest = min(1.0, max(0.0, float(c["rest_reach"])))
+        target = c["reach"] * (rest + (1.15 - rest) * min(1.0, react * hit))
+        k = 1 - math.exp(-dt / (0.04 if target > self.reach else max(0.03, c["hold"])))
+        self.reach += (target - self.reach) * k
+        self.t += dt * c["speed"] * (0.4 + react * (1.5 * self.env[3] + 0.8 * self.env[2]))
+
+        # --- trace every strand through the flow field
+        steps = max(4, int(c["steps"]))
+        forms = [f for f in c["formations"] if f in TEN_FORMS] or ["core"]
+        if self.form not in forms:
+            self.form = forms[0]
+        P = self.seeds(c)
+        if c["beat"]:
+            P = P * (1 + c["beat"] * self.kenv ** 2)          # heartbeat: the shape thumps on each kick
+        if c["jump"]:
+            P = P @ self.rot.T
+        s = float(c["flow_scale"])
+        twist = c["twist"] * (0.3 + react * self.env[1])
+        step = self.reach / steps * self.len
+        pts = [P]
+        for i in range(steps):
+            rad = P / (np.linalg.norm(P, axis=1, keepdims=True) + 0.05)
+            v = rad * c["radial"] + self._curl(P + self.bias * c["spread"], s, self.t) * c["curl"]
+            v[:, 0] += -P[:, 2] * twist                            # swirl around the vertical axis
+            v[:, 2] += P[:, 0] * twist
+            v /= np.linalg.norm(v, axis=1, keepdims=True) + 1e-6
+            P = P + v * step[:, None]
+            pts.append(P)
+        A = np.stack(pts)                                          # (steps+1, n, 3)
+
+        # --- camera
+        if c["swing"]:
+            # swing left and right through `swing` degrees instead of turning all the way round
+            bpm = getattr(self, "bpm", None)
+            per = c["swing_bars"] * 4 * 60 / bpm if (c["swing_bars"] and bpm) else c["swing_s"]
+            self.swing_ph = getattr(self, "swing_ph", 0.0) + dt / max(0.5, per)
+            self.yaw = math.radians(c["swing"] / 2) * math.sin(2 * math.pi * self.swing_ph)
+        else:
+            self.yaw += c["orbit"] * 2 * math.pi * dt * (1 + 2 * react * self.env[1])
+        pitch = c["tilt"] + self.pitch_off + 0.1 * math.sin(t * 0.13)
+        cy_, sy_, cp, sp = math.cos(self.yaw), math.sin(self.yaw), math.cos(pitch), math.sin(pitch)
+        R = (np.array([[1, 0, 0], [0, cp, -sp], [0, sp, cp]], np.float32) @
+             np.array([[cy_, 0, sy_], [0, 1, 0], [-sy_, 0, cy_]], np.float32))
+        Q = A.reshape(-1, 3) @ R.T
+        dist = 3.0
+        zc = np.maximum(Q[:, 2] + dist, 0.3)
+        f = dist / zc
+        scale = min(W, H) * 0.42 * c["size"]
+        sx = (W / 2 + Q[:, 0] * f * scale).reshape(steps + 1, n)
+        sy = (H / 2 - Q[:, 1] * f * scale).reshape(steps + 1, n)
+        depth = np.clip(f * f, 0.3, 2.0).reshape(steps + 1, n)
+
+        # --- brightness: bright at the root, fading to the tip; gated by the hits
+        gate = float(c["gate"])
+        vis = (1 - gate) + gate * hit ** 1.3
+        norm = (min(W, H) / 600.0) * 0.5
+        along = (1 - np.arange(steps, dtype=np.float32) / steps) ** c["fade"]          # per segment
+        sub = max(1, int(c["smooth"]))
+        a = (np.arange(1, sub + 1, dtype=np.float32) / sub)[:, None, None]
+        x0, x1, y0, y1 = sx[:-1], sx[1:], sy[:-1], sy[1:]
+        px = (x0[None] + (x1 - x0)[None] * a).astype(np.int32).ravel()
+        py = (y0[None] + (y1 - y0)[None] * a).astype(np.int32).ravel()
+        wt = np.broadcast_to((depth[1:] * along[:, None]) * (c["brightness"] * vis * norm / sub),
+                             (sub, steps, n)).ravel()
+        ok = (px >= 0) & (px < W) & (py >= 0) & (py < H)
+        WH = W * H
+        img = np.bincount(py[ok] * W + px[ok], weights=wt[ok], minlength=WH).astype(np.float32)
+        # bright heads: the strand roots (and some tips) glow
+        rad = max(1, int(c["head_size"] * min(W, H) / 720))
+        sel = (np.arange(n) % max(1, int(c["head_every"]))) == 0
+        hx = np.concatenate([sx[0, sel], sx[-1, sel][::3]]).astype(np.int32)
+        hy = np.concatenate([sy[0, sel], sy[-1, sel][::3]]).astype(np.int32)
+        hb = np.concatenate([depth[0, sel], depth[-1, sel][::3] * 0.5]) * (c["brightness"] * vis * 2.5 * norm)
+        offs = [(ox, oy, 1.0 / (1 + ox * ox + oy * oy)) for ox in range(-rad, rad + 1) for oy in range(-rad, rad + 1)]
+        PX = np.concatenate([hx + ox for ox, oy, w in offs])
+        PY = np.concatenate([hy + oy for ox, oy, w in offs])
+        WT = np.concatenate([hb * w for ox, oy, w in offs])
+        ok = (PX >= 0) & (PX < W) & (PY >= 0) & (PY < H)
+        img += np.bincount(PY[ok] * W + PX[ok], weights=WT[ok], minlength=WH).astype(np.float32)
+
+        # a cloud of dots filling the shape: a shockwave runs from the middle outwards on each kick,
+        # and the dots sparkle with the hi-hats
+        nd = int(c["dots"])
+        if nd > 0:
+            if self.form == "heart3d":
+                hs, hv = self._heart(nd, seed=9)
+                m = int(nd * c["dot_shell"])
+                V = np.concatenate([hs[:m], hv[:nd - m]])            # a bright skin + a filled inside
+            else:
+                rng = np.random.default_rng(9)
+                keep_u = self.u
+                self.u = rng.random((len(self.u), 3)).astype(np.float32)
+                V = self.seeds(c)[:nd] * (0.5 + 0.5 * rng.random((min(nd, len(self.u)), 1)).astype(np.float32))
+                self.u = keep_u
+            nd = len(V)
+            if c["jump"]:
+                V = V @ self.rot.T
+            if c["beat"]:
+                V = V * (1 + c["beat"] * self.kenv ** 2)
+            rr = np.linalg.norm(V, axis=1)
+            rr = rr / (rr.max() + 1e-6)
+            Qd = V @ R.T
+            fd = dist / np.maximum(Qd[:, 2] + dist, 0.3)
+            vx = (W / 2 + Qd[:, 0] * fd * scale).astype(np.int32)
+            vy = (H / 2 - Qd[:, 1] * fd * scale).astype(np.int32)
+            ph = getattr(self, "_dot_ph", None)
+            if ph is None or len(ph) != nd:
+                rng = np.random.default_rng(4)
+                ph = self._dot_ph = rng.random((2, nd)).astype(np.float32)
+            since = t - getattr(self, "kick_t", -99.0)
+            wave = np.exp(-((rr - since * c["ripple_speed"]) / 0.09) ** 2) * math.exp(-since / 0.6) * c["ripple"]
+            tw = (0.5 + 0.5 * np.sin(t * (6 + 14 * ph[0]) + ph[1] * 6.28)) ** 6
+            sparkle = c["sparkle"] * min(1.0, self.env[2] * 1.5) * tw
+            bd = (c["dot_brightness"] * (0.3 + 0.7 * vis) + wave + sparkle) * np.clip(fd * fd, 0.3, 2.0) * norm * 2.0
+            ok = (vx >= 1) & (vx < W - 1) & (vy >= 1) & (vy < H - 1)
+            vx, vy, bd = vx[ok], vy[ok], bd[ok]
+            base = vy * W + vx
+            DI = np.concatenate([base, base + 1, base - 1, base + W, base - W])
+            DW = np.concatenate([bd, bd * 0.35, bd * 0.35, bd * 0.35, bd * 0.35])
+            img += np.bincount(DI, weights=DW, minlength=WH).astype(np.float32)
+
+        # the heart's edge: a ring of bright, evenly spaced dots joined by a thin line
+        no = int(c["outline"])
+        if self.form == "heart3d" and no > 2:
+            O = self._heart_outline(no)
+            if c["jump"]:
+                O = O @ self.rot.T
+            if c["beat"]:
+                O = O * (1 + c["beat"] * self.kenv ** 2)
+            Qo = O @ R.T
+            fo = dist / np.maximum(Qo[:, 2] + dist, 0.3)
+            ox = W / 2 + Qo[:, 0] * fo * scale
+            oy = H / 2 - Qo[:, 1] * fo * scale
+            ob = c["outline_brightness"] * (0.5 + 0.5 * vis) * norm * 2.5
+            orad = max(1, int(c["outline_size"] * min(W, H) / 720))
+            offs = [(dx_, dy_, 1.0 / (1 + dx_ * dx_ + dy_ * dy_)) for dx_ in range(-orad, orad + 1)
+                    for dy_ in range(-orad, orad + 1) if dx_ * dx_ + dy_ * dy_ <= orad * orad + 1]
+            oxi, oyi = ox.astype(np.int32), oy.astype(np.int32)
+            PX = np.concatenate([oxi + a_ for a_, b_, w_ in offs])
+            PY = np.concatenate([oyi + b_ for a_, b_, w_ in offs])
+            WT = np.concatenate([np.full(no, ob * w_, np.float32) for a_, b_, w_ in offs])
+            ok = (PX >= 0) & (PX < W) & (PY >= 0) & (PY < H)
+            img += np.bincount(PY[ok] * W + PX[ok], weights=WT[ok], minlength=WH).astype(np.float32)
+            if c["outline_line"] > 0:
+                a_, b_ = self._lines(ox, oy, np.roll(ox, -1), np.roll(oy, -1),
+                                     np.full(no, c["outline_line"] * (0.5 + 0.5 * vis) * norm, np.float32), W, H)
+                img += np.bincount(a_, weights=b_, minlength=WH).astype(np.float32)
+
+        # threads between the dots: each dot joins its nearest neighbours (like a constellation),
+        # and after a kick the old shape's dots stay joined to the new shape's dots for a moment
+        dx, dy = sx[0, sel], sy[0, sel]
+        dd = depth[0, sel]
+        idx, wts = [], []
+        k = int(c["links"])
+        if k > 0 and len(dx) > 1:
+            maxd = c["link_dist"] * min(W, H)
+            D = np.hypot(dx[:, None] - dx[None], dy[:, None] - dy[None])
+            np.fill_diagonal(D, np.inf)
+            nn = np.argsort(D, axis=1)[:, :k]
+            i = np.repeat(np.arange(len(dx)), nn.shape[1])
+            j = nn.ravel()
+            keep = (i < j) | (np.take_along_axis(nn, np.zeros((len(dx), 1), int), 1).ravel()[i] == j)
+            d = D[i, j]
+            keep &= d < maxd
+            i, j, d = i[keep], j[keep], d[keep]
+            w = (1 - d / maxd) ** 1.5 * np.sqrt(dd[i] * dd[j]) * (c["link_brightness"] * (0.35 + 0.65 * vis) * norm)
+            a, b = self._lines(dx[i], dy[i], dx[j], dy[j], w, W, H)
+            idx.append(a); wts.append(b)
+        self.bridge *= math.exp(-dt / max(0.05, c["bridge_s"]))
+        if self.bridge > 0.02 and self.bridge_from is not None and len(self.bridge_from) == len(dx):
+            m = np.arange(len(dx)) % max(1, int(c["bridge_every"])) == 0
+            fx, fy = self.bridge_from[m, 0], self.bridge_from[m, 1]
+            w = np.full(int(m.sum()), c["bridge_brightness"] * self.bridge ** 1.5 * norm, np.float32)
+            a, b = self._lines(fx, fy, dx[m], dy[m], w, W, H)
+            idx.append(a); wts.append(b)
+        if idx:
+            img += np.bincount(np.concatenate(idx), weights=np.concatenate(wts), minlength=WH).astype(np.float32)
+        self.last_dots = np.stack([dx, dy], 1)
+
+        lum = img * np.float32(c["exposure"])
+        lum /= 1 + lum
+        g = (lum * 255).astype(np.uint8).reshape(H, W)
+        key = (tuple(colors[0]), tuple(colors[1 % len(colors)]))
+        if getattr(self, "_pal_key", None) != key:
+            ca, cb = np.array(key[0], float), np.array(key[1], float)
+            pal = []
+            for i in range(256):
+                v = i / 255
+                rgb = ca * (v / 0.75) if v < 0.75 else ca + (cb - ca) * ((v - 0.75) / 0.25)
+                pal.append(tuple(int(max(0, min(255, x))) for x in rgb))
+            self._pal, self._pal_key = pal, key
+        light = pygame.image.frombuffer(g, (W, H), "P")
+        light.set_palette(self._pal)
+        surf.blit(light, (0, 0), special_flags=pygame.BLEND_RGB_MAX)
+
+
 class Swirl:
     """Twists the whole picture into a vortex - strongest in the middle."""
 
@@ -1817,6 +4282,14 @@ class App:
         self.kaleido = Kaleidoscope()
         self.spiral, self.rings, self.swirl = Spiral(), Rings(), Swirl()
         self.genesis = Genesis()
+        self.filaments = Filaments()
+        self.tendrils = Tendrils()
+        self.converge = Converge()
+        self.maze = Maze()
+        self.balls = Balls()
+        self.signal = Signal()
+        self.ridges = Ridges()
+        self.blackhole = BlackHole()
         self.beat_count, self.breath = 0, 0.0
         self.xfade_img, self.xfade_left, self.xfade_dur = None, 0.0, 1.0
         self.last_comp = None
@@ -1864,7 +4337,8 @@ class App:
         """[visual] settings, overridden by the current scene, then by live key presses."""
         v = dict(self.cfg["visual"])
         v.update(self.cfg["post"])
-        v.update({k: val for k, val in self.scene().items() if k not in ("name", "enabled")})
+        v.update({k: val for k, val in self.scene().items()
+                  if k not in ("name", "enabled") and k not in self.cfg["layers"]})
         v.update(self.manual)
         return v
 
@@ -2072,6 +4546,12 @@ class App:
                 self.next_scene("(timer)")
 
         v = self.vis()
+        # a scene can override layer settings, e.g.  filaments = { formations = ["bloom"] }
+        over = {kk: val for kk, val in self.scene().items() if kk in cfg["layers"] and isinstance(val, dict)}
+        if over:
+            cfg = dict(cfg)
+            cfg["layers"] = {**cfg["layers"], **{kk: {**cfg["layers"][kk], **val} for kk, val in over.items()}}
+        self._cfg_eff = cfg
         layers = v["layers"]
         colors = self.layer_colors(v)
         style = v["style"]
@@ -2089,6 +4569,22 @@ class App:
                 self.solids.kick(cfg)
             if "spiral" in layers:
                 self.spiral.kick(cfg)
+            if "filaments" in layers:
+                self.filaments.kick(cfg)
+            if "tendrils" in layers:
+                self.tendrils.kick(cfg)
+            if "converge" in layers:
+                self.converge.kick(cfg)
+            if "maze" in layers:
+                self.maze.kick(cfg)
+            if "balls" in layers:
+                self.balls.kick(cfg)
+            if "signal" in layers:
+                self.signal.kick(cfg)
+            if "ridges" in layers:
+                self.ridges.kick(cfg)
+            if "blackhole" in layers:
+                self.blackhole.kick(cfg)
             if "spiro" in layers:
                 self.spiro.kick(cfg)
         else:
@@ -2137,6 +4633,9 @@ class App:
                 self.canvas.blit(src, ((W - sw) // 2 + int(fdx * step), (H - sh) // 2 + int(fdy * step)))
             keep = int(255 * max(0.0, 1 - trails) ** step)
             blend_fill(self.canvas, (keep, keep, keep), pygame.BLEND_RGB_MULT)
+            # pygame's multiply rounds up, so the darkest pixels never reach black and leave a grey
+            # haze; take a tiny bit off so faded trails really disappear
+            blend_fill(self.canvas, (2, 2, 2), pygame.BLEND_RGB_SUB)
 
         # 2) this frame's light, drawn on black
         layer = self.layer if getattr(self, "layer", None) and self.layer.get_size() == size else pygame.Surface(size)
@@ -2156,6 +4655,24 @@ class App:
             if (kfx and tc["on_kick"]) or any(h and b["name"] == tc["on_band"] for h, b in zip(hits, cfg["bands"])):
                 self.tunnel.trigger(cfg, colors)
             self.tunnel.update_draw(layer, cfg, dt, level, style)
+        if "filaments" in layers:
+            self.filaments.draw(layer, cfg, energies, colors, dt, level, self.t)
+        if "tendrils" in layers:
+            self.tendrils.bpm = self.an.bpm(self.t)
+            self.tendrils.now = self.t
+            self.tendrils.draw(layer, cfg, energies, colors, dt, level, self.t)
+        if "blackhole" in layers:
+            self.blackhole.draw(layer, cfg, energies, dt, level, self.buf.latest(8192), self.buf.sr)
+        if "ridges" in layers:
+            self.ridges.draw(layer, cfg, self.buf.latest(8192), self.buf.sr, dt, level)
+        if "signal" in layers:
+            self.signal.draw(layer, cfg, self.buf.latest(16384), self.buf.sr, dt, level)
+        if "balls" in layers:
+            self.balls.draw(layer, cfg, energies, colors, dt, level, self.t)
+        if "maze" in layers:
+            self.maze.draw(layer, cfg, energies, colors, dt, level, self.t)
+        if "converge" in layers:
+            self.converge.draw(layer, cfg, energies, colors, dt, level, self.t)
         if "genesis" in layers:
             sat = float(v["saturation"])
             pals = [[saturate(hex_rgb(h), sat) for h in cfg["palettes"][p]] for p in cfg["layers"]["genesis"]["palettes"]] \
