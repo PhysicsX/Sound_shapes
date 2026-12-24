@@ -54,6 +54,18 @@ Scenes: `strands` (white), `strands_gold`, `strands_kaleido`. Tune it in `[layer
   joining the old shape's dots to the new shape's on each kick
 - `reach` (length), `curl` (how wavy), `count`, `size`, `brightness`, `exposure`
 
+## Cards
+
+`--scenes cards`: playing cards drawn by the strands - the same glowing dots, threads and strands -
+filling the whole picture. Every kick deals a new random card (any of the 52: ace to king in all four
+suits, never the same twice in a row): its rounded outline, the pips laid out like a real deck (lower
+half upside down), a big letter in a frame for J, Q and K, and the corner marks, with dots and threads
+spread over the whole card face. On each kick the dots glide quickly to the new card. In a breakdown the
+card stays. Tune it on the scene's `tendrils = { ... }` line: `card_fill` (share of dots over the card
+face), `card_fill_brightness` (how faint they are), `card_symbol_brightness` (how bright the pips, letters
+and marks are), `count` (dots), `fine_dots` (small sharp dots), `links` / `link_dist` (threads), `size`, `card_morph_s`, `card_transition` ("glide": the dots glide to the new card; "fade": the new card fades
+in while the old one fades out), `card_fade_s`, `card_flip`.
+
 ## Heart
 
 `--scenes heart`: a heart of glowing dots - along its outline and on smaller hearts inside it -
@@ -123,7 +135,9 @@ worked out once for each video size (about a second), then every frame is quick.
 
 `--scenes arcade`: a retro neon maze-chase that plays itself to the music. A glowing spark runs the
 maze eating pellets; four drones chase it, each moving with its own band (kick, bass, mids, hats), so
-a drone only hunts while its part of the track is playing. Clear the maze and a new level starts. On every kick the whole game hops and the walls blink, and every 16
+a drone only hunts while its part of the track is playing. Each drone hunts in its own way (one chases, one cuts
+the spark off, one guards its corner, one roams), every 8 kicks they scatter to their corners for a
+few kicks, and the spark plans safe routes around them. Clear the maze and a new level starts. On every kick the whole game hops and the walls blink, and every 16
 kicks the walls change colour. When the kick stops for a while (a break) and then comes back,
 the spark gets a shield and hunts the drones down - but only once the kick is really back: it waits
 for 4 kicks in a row, evenly spaced, so a single hit or a fill doesn't set it off (`break_s`,
@@ -199,6 +213,7 @@ Switched off by default, so they don't come up in the automatic rotation. Pick t
 | strands | long white strands shooting out of 24 changing shapes on every kick, joined by threads |
 | strands_gold | the same in gold |
 | strands_kaleido | the same through a kaleidoscope |
+| cards | playing cards drawn by the strands, filling the screen; every kick deals a new random card |
 | strands_shapes | thousands of particles swirling into geometric shapes on the beat |
 | heart | a heart of glowing dots with strands, thumping on kicks, swinging 120 degrees |
 | collatz | rainbow Collatz threads swinging together on each kick, dots flowing into one point |
@@ -296,6 +311,14 @@ Make several files (e.g. `dark.toml`, `peak.toml`) and switch with `--config`.
 
 * Set `[kick] low/high` around your kick's body (40–120 Hz is typical) and adjust
   `threshold` until the red dot next to BPM blinks on every kick.
+* Breakdowns: the kick detector remembers how loud your real kicks are, so while the kick is out the
+  bassline and other low sounds don't count as kicks (scenes don't change, strands keep their shape).
+  `range_db` (6) = how much quieter than your kicks a sound may be and still count - raise it if a
+  quieter kick is missed, lower it if a bassline still triggers; `memory_db_per_s` (0.1) = how slowly
+  that memory fades when the kick stops.
+* Risers and swells: a kick must hit sharply - jump at least `attack_db` (8 dB) within `attack_s`
+  (0.1 s). Real kicks jump 10-30 dB; a riser or bass swell before a drop rises slowly, so it doesn't count
+  and doesn't throw the detector off. Lower `attack_db` if a very soft kick is missed.
 * `zoom_pulse = 0.08` and `background_kick = "#200010"` give a strong pump.
 * `mirror = "quad"` + `spawn_position = "radial"` + `motion = "outward"` gives a tunnel feel.
 * A drum that's hidden behind a loud kick: find its band and raise `gain_db` (e.g. 8–12),

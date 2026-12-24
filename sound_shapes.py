@@ -74,7 +74,9 @@ DEFAULTS = {
              "shadows_tint": "#808080", "highlights_tint": "#808080", "tint_strength": 0.0},
     "kick": {"enabled": True, "low": 40, "high": 120, "threshold": 0.25, "min_level": 0.45,
              "min_interval_s": 0.18, "burst_band": "kick", "burst": [3, 6], "zoom_pulse": 0.06,
-             "shake_px": 0, "flash": 0.0, "background_kick": "", "decay_s": 0.12},
+             "shake_px": 0, "flash": 0.0, "background_kick": "", "decay_s": 0.12,
+             "range_db": 6.0, "memory_db_per_s": 0.1,
+             "attack_db": 8.0, "attack_s": 0.1},
     "scenes": {"auto": True, "change_every_beats": 32, "change_every_s": 20.0, "order": "sequence",
                "clear_on_change": True, "crossfade_s": 0.0, "list": []},
     "palettes": {},
@@ -147,7 +149,7 @@ DEFAULTS = {
                  "wall_color": "#d02bff", "wall_color2": "#1fd2ff", "wall_brightness": 0.8,
                  "pellet_color": "#ffd9a0", "hero_color": "#7dfff0",
                  "drone_colors": ["#ff3b5c", "#3dff8a", "#ffb02e", "#4d8dff"], "hud": True, "hud_color": "#ffffff",
-                 "orbs": False, "shield": True, "break_s": 3.0, "confirm_kicks": 4, "steady": 0.2, "shield_beats": 16,
+                 "orbs": False, "scatter_every": 8, "scatter_kicks": 3, "grace_s": 1.5, "shield": True, "break_s": 3.0, "confirm_kicks": 4, "steady": 0.2, "shield_beats": 16,
                  "shield_speed": 1.3, "shield_color": "#ffe14d"},
         "converge": {"paths": 700, "max_n": 20000, "max_steps": 170, "seed": 1, "even_angle": 0.11,
                      "odd_angle": 0.2, "variation": 0.45, "change_every_kicks": 1, "flip_every_kicks": 4,
@@ -161,7 +163,7 @@ DEFAULTS = {
                      "formations": ["core", "shell", "ring", "line", "column", "cross", "spiral", "torus", "helix", "rose", "knot", "atom", "saturn", "cube", "star", "wave", "lissajous", "cone", "twin", "galaxy", "petals", "grid", "dna", "seed"],
                      "change_every_kicks": 1, "jump": True, "reach": 3.2, "core": 0.15, "radial": 1.15,
                      "curl": 1.6, "flow_scale": 1.6, "speed": 2.0, "twist": 0.8, "react": 1.0, "release": 0.15,
-                     "gate": 0.6, "gate_release": 0.3, "rest_reach": 0.7, "hold": 0.6, "beat": 0.0, "swing": 0, "swing_s": 8.0, "swing_bars": 0,
+                     "gate": 0.6, "gate_release": 0.3, "rest_reach": 0.7, "hold": 0.6, "beat": 0.0, "card_morph_s": 0.15, "card_transition": "glide", "card_fade_s": 0.15, "card_flip": False, "fine_dots": 0.0, "card_fill": 0.0, "card_fill_brightness": 0.3, "card_symbol_brightness": 1.0, "swing": 0, "swing_s": 8.0, "swing_bars": 0,
                      "dots": 0, "dot_shell": 0.4, "outline": 140, "outline_brightness": 2.0, "outline_size": 3.0,
                      "outline_line": 1.5, "dot_brightness": 0.5, "ripple": 0.0, "ripple_speed": 2.5, "sparkle": 1.5, "links": 3, "link_dist": 0.22,
                      "link_brightness": 1.0, "bridge": True, "bridge_s": 0.35, "bridge_every": 2,
@@ -454,6 +456,9 @@ class Analyzer:
         self.kick_avg = 0.0
         self.kick_last = -10.0
         self.kick_times = []
+        self.kick_peak = -30.0       # how loud the real kicks are (remembered through breakdowns); a first guess
+        self.kick_seen = False
+        self.kick_hist = []          # recent (time, kick-band level) - to tell a sharp hit from a slow swell
         self.level = 0.0
         self.configure(cfg)
 
@@ -542,10 +547,24 @@ class Analyzer:
         kick = False
         if self.kick_mask.any():
             kdb = 10 * np.log10(p2[self.kick_mask].mean() + 1e-18)
-            kr = np.clip((kdb - (self.peak - span)) / span, 0, 1) ** 2
-            if (kr - self.kick_avg > k["threshold"] and kr > k["min_level"]
+            # remember how loud the real kicks are, and forget it only slowly, so that in a breakdown
+            # the bassline and other low sounds (much quieter than the kick) don't count as kicks
+            fade = k["memory_db_per_s"] if self.kick_seen else 1.0   # before the first kick: adapt faster
+            self.kick_peak = max(kdb, self.kick_peak - fade * dt)
+            # kick strength is measured against that memory too, so the first kick after a long
+            # breakdown still stands out
+            kr = np.clip((kdb - (self.kick_peak - span)) / span, 0, 1) ** 2
+            near_kick = kdb > self.kick_peak - k["range_db"]
+            # a kick hits sharply: its level jumps a lot within a split second. Risers and bass swells
+            # rise slowly, so they don't count (and don't throw the detector off before a drop)
+            self.kick_hist = [(tt, v) for tt, v in self.kick_hist if t - tt <= k["attack_s"]]
+            before = min((v for tt, v in self.kick_hist), default=kdb - 99)
+            self.kick_hist.append((t, kdb))
+            sharp = kdb - before >= k["attack_db"]
+            if (kr - self.kick_avg > k["threshold"] and kr > k["min_level"] and near_kick and sharp
                     and t - self.kick_last > k["min_interval_s"]):
                 kick = True
+                self.kick_seen = True
                 self.kick_times = [x for x in self.kick_times if t - x < 12] + [t]
                 self.kick_last = t
             kw = math.exp(-dt / 0.25)
@@ -2881,6 +2900,9 @@ class Maze:
             d[3] = i * 1.2
         self.power = 0.0
         self.combo = 1
+        self.scatter = 0.0
+        self.hero_path = []
+        self.grace = 0.0
 
     def bfs(self, sources):
         n = self.cols * self.rows
@@ -2911,6 +2933,12 @@ class Maze:
         c = cfg["layers"]["maze"]
         self.kenv = 1.0
         self.beats += 1
+        if self.last_kick is not None and 0.25 < self.clock - self.last_kick < 1.0:
+            self.beat_iv = 0.8 * getattr(self, "beat_iv", 0.45) + 0.2 * (self.clock - self.last_kick)
+        ev = int(c["scatter_every"])
+        if ev and self.beats % ev == 0:
+            # the drones scatter to their corners for a few beats (timed in seconds, so it always ends)
+            self.scatter = int(c["scatter_kicks"]) * getattr(self, "beat_iv", 0.45)
         now = self.clock
         if self.last_kick is not None and now - self.last_kick > c["break_s"] and not self.in_break:
             self.in_break = True
@@ -2946,17 +2974,62 @@ class Maze:
         return ax + (bx - ax) * t, ay + (by - ay) * t
 
     # ---------- play
+    def route(self, start, goals, blocked=()):
+        """Shortest route from start to the nearest goal, avoiding blocked cells; returns the cells."""
+        goals = set(goals)
+        if not goals:
+            return []
+        blocked = set(blocked) - {start}
+        prev = {start: None}
+        q = deque([start])
+        while q:
+            a = q.popleft()
+            if a in goals and a != start:
+                path = [a]
+                while prev[path[-1]] != start:
+                    path.append(prev[path[-1]])
+                return path[::-1]
+            for b in self.adj[a]:
+                if b not in prev and b not in blocked:
+                    prev[b] = a
+                    q.append(b)
+        return []
+
+    def drone_target(self, i, d, c, hero_cell, hd):
+        """Each drone has its own way of hunting, so they spread out instead of forming one stack."""
+        cols = self.cols
+        corner = [0, cols - 1, (self.rows - 1) * cols, self.rows * cols - 1][i % 4]
+        if self.scatter > 0:
+            return corner                                    # on the music: everyone back to their corner
+        here = d[0]
+        if i % 4 == 0:                                       # the hunter: straight at the spark
+            return hero_cell
+        if i % 4 == 1:                                       # the ambusher: where the spark is heading
+            p = self.hero_path
+            return p[min(len(p) - 1, 3)] if p else hero_cell
+        if i % 4 == 2:                                       # the guard: only hunts when close, else patrols
+            return hero_cell if hd[here] <= 5 else corner
+        # the wanderer: roams, hunts only when very close
+        if hd[here] <= 3:
+            return hero_cell
+        if getattr(self, "roam", None) is None or random.random() < 0.01 or self.roam == here:
+            self.roam = random.randrange(cols * self.rows)
+        return self.roam
+
     def step(self, c, dt, level):
         hero = self.hero
-        # hero: towards the nearest pellet, away from drones that are close (unless powered)
-        dangerous = [d[1] if d[2] > 0.5 else d[0] for d in self.drones if d[3] <= 0]
-        cd = self.bfs(dangerous) if (dangerous and self.power <= 0) else None
+        self.grace = max(0.0, getattr(self, "grace", 0.0) - dt)
+        self.scatter = max(0.0, getattr(self, "scatter", 0.0) - dt)
+        hunting = self.shield > 0 or self.power > 0
+        active = [d for d in self.drones if d[3] <= 0]
+        dcells = [d[1] if d[2] > 0.5 else d[0] for d in active]
         speed = c["hero_speed"] * (0.55 + 0.9 * min(1.0, level * 1.4) + 0.6 * self.kenv)
         if self.shield > 0:
             speed *= c["shield_speed"]
         hero[2] += speed * dt
         while hero[2] >= 1:
             hero[2] -= 1
+            came = hero[0]
             hero[0] = hero[1]
             a = hero[0]
             if a in self.pellets:
@@ -2968,26 +3041,31 @@ class Maze:
             goals = self.pellets | self.orbs
             if not goals:
                 return "clear"
-            prey = [d[1] if d[2] > 0.5 else d[0] for d in self.drones if d[3] <= 0]
-            if self.shield > 0 and prey:
-                gd = self.bfs(prey)                    # shielded: hunt the drones
+            if hunting and dcells:
+                path = self.route(a, dcells)                 # shielded: go and get them
             else:
-                gd = self.bfs(list(goals))
-            opts = list(self.adj[a])
-            def score(b):
-                s_ = -gd[b] * 1.0 + random.random() * 0.3
-                if cd is not None and cd[b] <= 2:
-                    s_ -= 50 - cd[b] * 10
-                if cd is not None:
-                    s_ += min(cd[b], 6) * 0.3
-                return s_
-            hero[1] = max(opts, key=score) if opts else a
+                # plan a safe route to the nearest pellet, around the drones and the cells next to them
+                danger = set(dcells)
+                for x in dcells:
+                    danger |= self.adj[x]
+                path = self.route(a, goals, danger)
+                if not path:
+                    # no safe route: run - to the neighbour furthest from the drones (not straight back)
+                    cd = self.bfs(dcells) if dcells else None
+                    opts = list(self.adj[a])
+                    if opts and cd is not None:
+                        path = [max(opts, key=lambda b: cd[b] - (0.5 if b == came else 0) + random.random() * 0.2)]
+                    elif opts:
+                        path = [random.choice(opts)]
+            self.hero_path = path
+            hero[1] = path[0] if path else a
         hp = self.pos(hero)
         self.trail.append(hp)
         self.trail = self.trail[-int(c["trail"]):]
 
-        # drones: each moves with its own band; chase the hero, flee when it is powered
-        hd = self.bfs([hero[1] if hero[2] > 0.5 else hero[0]])
+        # drones: each moves with its own band and hunts in its own way; they flee while the spark is shielded
+        hero_cell = hero[1] if hero[2] > 0.5 else hero[0]
+        hd = self.bfs([hero_cell])
         nb_ = len(self.env)
         for i, d in enumerate(self.drones):
             if d[3] > 0:
@@ -2996,7 +3074,7 @@ class Maze:
             band = c["drone_bands"][i % len(c["drone_bands"])]
             e = float(self.env[min(band, nb_ - 1)])
             sp = c["drone_speed"] * (0.35 + 1.6 * e)
-            if self.power > 0:
+            if hunting:
                 sp *= 0.55
             d[2] += sp * dt
             while d[2] >= 1:
@@ -3005,24 +3083,28 @@ class Maze:
                 opts = list(self.adj[d[0]])
                 if not opts:
                     break
-                if self.power > 0:
-                    d[1] = max(opts, key=lambda b: hd[b] + random.random() * 2)
+                others = {o[1] for o in self.drones if o is not d} | {o[0] for o in self.drones if o is not d}
+                if hunting:
+                    d[1] = max(opts, key=lambda b: hd[b] + random.random() * 2 - (1.5 if b in others else 0))
                 elif random.random() < c["drone_wander"]:
                     d[1] = random.choice(opts)
                 else:
-                    d[1] = min(opts, key=lambda b: hd[b] + random.random() * 0.5)
+                    td = self.bfs([self.drone_target(i, d, c, hero_cell, hd)])
+                    d[1] = min(opts, key=lambda b: td[b] + random.random() * 0.4 + (2.5 if b in others else 0))
             dp = self.pos(d)
             if math.hypot(dp[0] - hp[0], dp[1] - hp[1]) < 0.55:
-                if self.power > 0:                     # eaten: back to the middle
+                if hunting:                                  # eaten: back to the middle
                     self.score += 200 * self.combo; self.combo *= 2
                     self.rings.append([dp[0], dp[1], 0.0, tuple(hex_rgb(c["drone_colors"][i % 4]))])
                     d[0] = d[1] = self.home; d[2] = 0.0; d[3] = 2.0
-                else:                                  # caught: flash and start again
+                elif self.grace <= 0:                        # caught: flash and start again
                     self.rings.append([hp[0], hp[1], 0.0, tuple(hex_rgb(c["hero_color"]))])
                     self.hero = [self.start, self.start, 0.0]
+                    self.hero_path = []
                     self.trail = []
-                    for j, dd in enumerate(self.drones):
-                        dd[0] = dd[1] = self.home; dd[2] = 0.0; dd[3] = 0.8 + j * 0.8
+                    self.grace = c["grace_s"]
+                    for j_, dd in enumerate(self.drones):
+                        dd[0] = dd[1] = self.home; dd[2] = 0.0; dd[3] = 0.8 + j_ * 0.8
                     return "caught"
         return None
 
@@ -3135,7 +3217,7 @@ class Maze:
             f = (j + 1) / len(self.trail)
             x, y = P(gx, gy)
             pygame.draw.circle(surf, mix(hc, 0.5 * f), (int(x), int(y)), max(1, int(s * 0.12 * f)))
-        if self.trail:
+        if self.trail and not (getattr(self, "grace", 0) > 0 and int(t * 12) % 2):
             gx, gy = self.trail[-1]
             x, y = P(gx, gy)
             R = s * (0.42 + 0.18 * k)
@@ -3451,7 +3533,171 @@ class Converge:
 # ------------------------------------------------ tendrils: flow-field strands
 TEN_FORMS = ["core", "shell", "ring", "line", "column", "cross", "spiral", "torus", "helix", "rose", "knot",
              "atom", "saturn", "cube", "star", "wave", "lissajous", "cone", "twin", "galaxy", "petals",
-             "grid", "dna", "seed", "heart", "heart3d"]
+             "grid", "dna", "seed", "heart", "heart3d", "card"]
+
+
+# ------------------------------------------------ playing cards drawn as points (for the strands)
+CARD_RANKS = ["A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"]
+CARD_SUITS = ["spade", "heart", "diamond", "club"]
+CARD_W, CARD_H = 0.42, 0.6          # half width / half height
+
+
+_SUITS = {}
+
+
+def _suit_mask(suit):
+    """A suit symbol as a grid mask, with its edge pixels (cached)."""
+    if suit not in _SUITS:
+        g = np.linspace(-1.2, 1.2, 241, dtype=np.float32)
+        x, y = np.meshgrid(g, -g)
+        if suit == "heart":
+            hx, hy = x / 0.95, (y - 0.15) / 0.95
+            inside = (hx * hx + hy * hy - 1) ** 3 - hx * hx * hy ** 3 < 0
+        elif suit == "diamond":
+            inside = np.abs(x) / 0.72 + np.abs(y) < 1.0
+        elif suit == "spade":
+            hx, hy = x / 0.9, -(y - 0.25) / 0.9               # an upside-down heart...
+            body = (hx * hx + hy * hy - 1) ** 3 - hx * hx * hy ** 3 < 0
+            stem = (y < -0.35) & (y > -1.0) & (np.abs(x) < 0.08 + (-0.35 - y) * 0.45)
+            inside = body | stem                               # ...on a little stem
+        else:                                                  # club: three balls and a stem
+            r = 0.4
+            inside = ((x ** 2 + (y - 0.48) ** 2 < r * r) | ((x + 0.43) ** 2 + (y + 0.05) ** 2 < r * r)
+                      | ((x - 0.43) ** 2 + (y + 0.05) ** 2 < r * r)
+                      | ((y < 0.1) & (y > -1.0) & (np.abs(x) < 0.07 + np.clip(-0.35 - y, 0, None) * 0.45)))
+        er = inside.copy()
+        for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1), (2, 0), (-2, 0), (0, 2), (0, -2)):
+            er &= np.roll(np.roll(inside, dy, 0), dx, 1)
+        edge = inside & ~er
+        _SUITS[suit] = (np.stack([x[inside], y[inside]], 1), np.stack([x[edge], y[edge]], 1))
+    return _SUITS[suit]
+
+
+def _suit_points(suit, m, rng):
+    """m points drawing a suit symbol (box about -1..1): most on its edge, so the silhouette reads, the
+    rest filling it."""
+    fill, edge = _suit_mask(suit)
+    me = int(m * 0.6)
+    P = np.concatenate([edge[rng.integers(0, len(edge), me)], fill[rng.integers(0, len(fill), m - me)]])
+    return (P + rng.normal(0, 0.012, P.shape)).astype(np.float32)
+
+
+_GLYPHS = {}
+
+
+def _glyph_points(text, m, rng):
+    """m points filling the shape of a rank (A, 2 ... 10, J, Q, K), height about -1..1."""
+    if text not in _GLYPHS:
+        if not pygame.font.get_init():
+            pygame.font.init()
+        f = pygame.font.Font(None, 220)
+        f.set_bold(True)
+        s = f.render(text, True, (255, 255, 255), (0, 0, 0))     # solid background: shape in the colour channel
+        a = pygame.surfarray.array3d(s)[..., 0].T
+        ys, xs = np.nonzero(a > 128)
+        x0, x1, y0, y1 = xs.min(), xs.max(), ys.min(), ys.max()
+        h = max(1, y1 - y0)
+        P = np.stack([(xs - (x0 + x1) / 2) / h * 2, -(ys - (y0 + y1) / 2) / h * 2], 1).astype(np.float32)
+        _GLYPHS[text] = P
+    P = _GLYPHS[text]
+    return P[rng.integers(0, len(P), m)] + rng.normal(0, 0.01, (m, 2)).astype(np.float32)
+
+
+def _pips(rank):
+    """Where the suit symbols go on a card (x, y, size), like a real deck."""
+    L, R, C = -0.17, 0.17, 0.0
+    T, M2, M, B2, B = 0.36, 0.12, 0.0, -0.12, -0.36
+    lay = {
+        "A": [(C, M, 0.3)],
+        "2": [(C, T, .1), (C, B, .1)],
+        "3": [(C, T, .1), (C, M, .1), (C, B, .1)],
+        "4": [(L, T, .1), (R, T, .1), (L, B, .1), (R, B, .1)],
+        "5": [(L, T, .1), (R, T, .1), (C, M, .1), (L, B, .1), (R, B, .1)],
+        "6": [(L, T, .1), (R, T, .1), (L, M, .1), (R, M, .1), (L, B, .1), (R, B, .1)],
+        "7": [(L, T, .1), (R, T, .1), (C, 0.18, .1), (L, M, .1), (R, M, .1), (L, B, .1), (R, B, .1)],
+        "8": [(L, T, .1), (R, T, .1), (C, 0.18, .1), (L, M, .1), (R, M, .1), (C, -0.18, .1), (L, B, .1), (R, B, .1)],
+        "9": [(L, T, .09), (R, T, .09), (L, M2, .09), (R, M2, .09), (C, M, .09), (L, B2, .09), (R, B2, .09),
+              (L, B, .09), (R, B, .09)],
+        "10": [(L, T, .09), (R, T, .09), (C, 0.24, .09), (L, M2, .09), (R, M2, .09), (L, B2, .09), (R, B2, .09),
+               (C, -0.24, .09), (L, B, .09), (R, B, .09)],
+    }
+    return lay.get(rank, [])
+
+
+def card_points(rank, suit, n, rng, fill=0.0):
+    """n points drawing a playing card: its rounded outline, the pips (or a big letter for J, Q, K)
+    and the corner marks. Returned grouped (outline, middle, corners) so a card can morph into the next."""
+    W, H = CARD_W, CARD_H
+    n_fill = int(n * fill)                      # dots spread over the whole card face, so it looks full
+    n = n - n_fill
+    n_out = int(n * 0.16)                       # outline
+    n_cor = int(n * 0.2)                        # corner marks
+    n_mid = n - n_out - n_cor                   # pips / letter: most of the dots
+    if rank == "A":                             # one big pip: fewer dots, or it burns out to a blob
+        extra = int(n_mid * 0.45)
+        n_mid -= extra
+        n_out += extra
+    # rounded outline
+    r = 0.06
+    per = 4 * (W - r) + 4 * (H - r) + 2 * math.pi * r
+    s_ = np.sort(rng.uniform(0, per, n_out))
+    pts = []
+    for v in s_:
+        segs = [(2 * (W - r), lambda u: (-W + r + u, H)), (math.pi * r / 2, lambda u: (W - r + r * math.sin(u / r), H - r + r * math.cos(u / r))),
+                (2 * (H - r), lambda u: (W, H - r - u)), (math.pi * r / 2, lambda u: (W - r + r * math.cos(u / r), -H + r - r * math.sin(u / r))),
+                (2 * (W - r), lambda u: (W - r - u, -H)), (math.pi * r / 2, lambda u: (-W + r - r * math.sin(u / r), -H + r - r * math.cos(u / r))),
+                (2 * (H - r), lambda u: (-W, -H + r + u)), (math.pi * r / 2, lambda u: (-W + r - r * math.cos(u / r), H - r + r * math.sin(u / r)))]
+        for L_, fn in segs:
+            if v <= L_:
+                pts.append(fn(v)); break
+            v -= L_
+        else:
+            pts.append((-W + r, H))
+    outline = np.array(pts, np.float32)
+    # middle: pips, or a big letter in a frame for the face cards
+    lay = _pips(rank)
+    if lay:
+        each = max(1, n_mid // len(lay))
+        mids = []
+        for i, (x, y, sz) in enumerate(lay):
+            m = each if i < len(lay) - 1 else n_mid - each * (len(lay) - 1)
+            p = _suit_points(suit, m, rng) * sz
+            if y < 0:
+                p = -p                                     # the lower half is upside down, like a real card
+            mids.append(p + np.array([x, y], np.float32))
+        middle = np.concatenate(mids)
+    else:
+        m_frame = n_mid // 3
+        t = rng.uniform(0, 1, m_frame)
+        fw, fh = W * 0.62, H * 0.7
+        side = rng.integers(0, 4, m_frame)
+        fx = np.where(side == 0, -fw + 2 * fw * t, np.where(side == 1, fw, np.where(side == 2, fw - 2 * fw * t, -fw)))
+        fy = np.where(side == 0, fh, np.where(side == 1, fh - 2 * fh * t, np.where(side == 2, -fh, -fh + 2 * fh * t)))
+        frame = np.stack([fx, fy], 1).astype(np.float32)
+        m_let = n_mid - m_frame - 2 * (n_mid // 8)
+        letter = _glyph_points(rank, m_let, rng) * 0.2
+        s1 = _suit_points(suit, n_mid // 8, rng) * 0.06 + np.array([-fw + 0.08, fh - 0.08], np.float32)
+        s2 = -(_suit_points(suit, n_mid // 8, rng) * 0.06) + np.array([fw - 0.08, -fh + 0.08], np.float32)
+        middle = np.concatenate([frame, letter, s1, s2])
+    # corners: rank and a small suit, top left and (upside down) bottom right
+    q = n_cor // 4
+    ix, iy = -W + 0.095, H - 0.105
+    rk = _glyph_points(rank, q, rng) * 0.07 * np.array([0.75 if rank == "10" else 1, 1], np.float32) + np.array([ix, iy], np.float32)
+    st = _suit_points(suit, q, rng) * 0.045 + np.array([ix, iy - 0.13], np.float32)
+    top = np.concatenate([rk, st])
+    rest = n_cor - 2 * len(top)
+    corners = np.concatenate([top, -top, top[:rest] if rest > 0 else top[:0]])
+    P2 = np.concatenate([outline, middle, corners])[:n]
+    if len(P2) < n:
+        P2 = np.concatenate([P2, P2[rng.integers(0, len(P2), n - len(P2))]])
+    if n_fill:
+        face = rng.uniform([-W * 0.96, -H * 0.97], [W * 0.96, H * 0.97], (n_fill, 2)).astype(np.float32)
+        P2 = np.concatenate([P2, face])
+        n = len(P2)
+    P = np.zeros((n, 3), np.float32)
+    P[:, 0], P[:, 1] = P2[:, 0], P2[:, 1]
+    P[:, 2] = rng.normal(0, 0.008, n)
+    return P
 
 
 class Tendrils:
@@ -3622,6 +3868,8 @@ class Tendrils:
             rung = u2 < 0.3
             s = np.where(rung, u3 * 2 - 1, np.where(u2 < 0.65, 1.0, -1.0))
             return st(np.cos(a) * 0.18 * s, t * 0.65, np.sin(a) * 0.18 * s)
+        if f == "card":
+            return self.card_now(c)
         if f == "heart":
             # a puffy heart: most strands start on the outline, the rest on smaller hearts inside
             # that bulge out to the front and back, so it shows its volume when it swings
@@ -3645,6 +3893,41 @@ class Tendrils:
             return st(np.cos(a) * r, (r ** 2) * (B - 0.5) * 0.8, np.sin(a) * r)
         return self.dir * ((r0 * (0.6 + 0.8 * A)) * u1 ** 0.5)[:, None]  # core: a dense knot in the middle
 
+    def new_card(self, c):
+        """Deal a random card (never the same twice in a row); the dots glide from the old card to it."""
+        rng = np.random.default_rng()
+        while True:
+            card = (random.choice(CARD_RANKS), random.choice(CARD_SUITS))
+            if card != getattr(self, "card", None):
+                break
+        old = self.card_now(c) if getattr(self, "card_pts", None) is not None else None
+        self.card = card
+        self.card_pts = card_points(card[0], card[1], self.n, rng, float(c["card_fill"]))
+        # the dots spread over the card face are dimmer, so the outline, pips and marks stay clear
+        self.card_w = np.full(self.n, float(c["card_symbol_brightness"]), np.float32)
+        nf = int(self.n * float(c["card_fill"]))
+        if nf:
+            self.card_w[-nf:] = float(c["card_fill_brightness"])
+        self.card_from = old if old is not None and len(old) == self.n else self.card_pts.copy()
+        self.card_m = 0.0 if old is not None else 1.0
+        if c["card_transition"] == "fade":
+            # fade: the new card is in place at once and fades in; the old one fades out behind it
+            self.card_m = 1.0
+            self.card_fade = 0.0 if old is not None else 1.0
+
+    def card_now(self, c):
+        if getattr(self, "card_pts", None) is None or len(self.card_pts) != self.n:
+            self.card_pts = None
+            self.new_card(c)
+        m = getattr(self, "card_m", 1.0)
+        if m >= 1:
+            return self.card_pts
+        e = m * m * (3 - 2 * m)                             # smooth in and out
+        P = self.card_from * (1 - e) + self.card_pts * e
+        P = P.copy()
+        P[:, 2] += np.sin(e * math.pi) * 0.12 * np.cos(P[:, 0] * 7)   # a little ripple mid-way
+        return P
+
     def kick(self, cfg):
         c = cfg["layers"]["tendrils"]
         self.kicks += 1
@@ -3664,6 +3947,8 @@ class Tendrils:
                 self.form = bag.pop()
                 self.bag = bag
             self.roll()
+            if self.form == "card":
+                self.new_card(c)
             if c["bridge"] and self.last_dots is not None:
                 self.bridge_from = self.last_dots.copy()
                 self.bridge = 1.0
@@ -3787,7 +4072,17 @@ class Tendrils:
         forms = [f for f in c["formations"] if f in TEN_FORMS] or ["core"]
         if self.form not in forms:
             self.form = forms[0]
+        if self.form == "card" and getattr(self, "card_m", 1.0) < 1:
+            self.card_m = min(1.0, self.card_m + dt / max(0.01, c["card_morph_s"]))
+        if self.form == "card" and getattr(self, "card_fade", 1.0) < 1:
+            self.card_fade = min(1.0, self.card_fade + dt / max(0.01, c["card_fade_s"]))
         P = self.seeds(c)
+        if self.form == "card" and c["card_flip"] and getattr(self, "card_m", 1.0) < 1:
+            # the card turns over: the old one goes edge-on, the new one comes round from the other side
+            m = self.card_m
+            a = math.pi * (m if m < 0.5 else m - 1)
+            ca, sa = math.cos(a), math.sin(a)
+            P = np.stack([P[:, 0] * ca + P[:, 2] * sa, P[:, 1], -P[:, 0] * sa + P[:, 2] * ca], 1).astype(np.float32)
         if c["beat"]:
             P = P * (1 + c["beat"] * self.kenv ** 2)          # heartbeat: the shape thumps on each kick
         if c["jump"]:
@@ -3838,7 +4133,13 @@ class Tendrils:
         x0, x1, y0, y1 = sx[:-1], sx[1:], sy[:-1], sy[1:]
         px = (x0[None] + (x1 - x0)[None] * a).astype(np.int32).ravel()
         py = (y0[None] + (y1 - y0)[None] * a).astype(np.int32).ravel()
-        wt = np.broadcast_to((depth[1:] * along[:, None]) * (c["brightness"] * vis * norm / sub),
+        sw = getattr(self, "card_w", None) if self.form == "card" else None
+        if sw is None or len(sw) != n:
+            sw = np.ones(n, np.float32)                    # per-strand brightness (cards: dimmer face dots)
+        elif getattr(self, "card_fade", 1.0) < 1:
+            f_ = self.card_fade
+            sw = sw * (f_ * f_ * (3 - 2 * f_))             # the new card fading in
+        wt = np.broadcast_to((depth[1:] * along[:, None] * sw[None, :]) * (c["brightness"] * vis * norm / sub),
                              (sub, steps, n)).ravel()
         ok = (px >= 0) & (px < W) & (py >= 0) & (py < H)
         WH = W * H
@@ -3848,13 +4149,23 @@ class Tendrils:
         sel = (np.arange(n) % max(1, int(c["head_every"]))) == 0
         hx = np.concatenate([sx[0, sel], sx[-1, sel][::3]]).astype(np.int32)
         hy = np.concatenate([sy[0, sel], sy[-1, sel][::3]]).astype(np.int32)
-        hb = np.concatenate([depth[0, sel], depth[-1, sel][::3] * 0.5]) * (c["brightness"] * vis * 2.5 * norm)
+        hb = np.concatenate([depth[0, sel] * sw[sel], depth[-1, sel][::3] * 0.5 * sw[sel][::3]]) * (c["brightness"] * vis * 2.5 * norm)
         offs = [(ox, oy, 1.0 / (1 + ox * ox + oy * oy)) for ox in range(-rad, rad + 1) for oy in range(-rad, rad + 1)]
         PX = np.concatenate([hx + ox for ox, oy, w in offs])
         PY = np.concatenate([hy + oy for ox, oy, w in offs])
         WT = np.concatenate([hb * w for ox, oy, w in offs])
         ok = (PX >= 0) & (PX < W) & (PY >= 0) & (PY < H)
         img += np.bincount(PY[ok] * W + PX[ok], weights=WT[ok], minlength=WH).astype(np.float32)
+        if c["fine_dots"] > 0:
+            # a small, sharp dot at every strand root (all of them), so fine shapes like card symbols read
+            fx = sx[0].astype(np.int32)
+            fy = sy[0].astype(np.int32)
+            fb = depth[0] * sw * (c["fine_dots"] * vis * norm * 2.0)
+            PX = np.concatenate([fx, fx + 1, fx, fx + 1])
+            PY = np.concatenate([fy, fy, fy + 1, fy + 1])
+            WT = np.concatenate([fb, fb * 0.5, fb * 0.5, fb * 0.3])
+            ok = (PX >= 0) & (PX < W) & (PY >= 0) & (PY < H)
+            img += np.bincount(PY[ok] * W + PX[ok], weights=WT[ok], minlength=WH).astype(np.float32)
 
         # a cloud of dots filling the shape: a shockwave runs from the middle outwards on each kick,
         # and the dots sparkle with the hi-hats
@@ -3934,14 +4245,17 @@ class Tendrils:
             maxd = c["link_dist"] * min(W, H)
             D = np.hypot(dx[:, None] - dx[None], dy[:, None] - dy[None])
             np.fill_diagonal(D, np.inf)
-            nn = np.argsort(D, axis=1)[:, :k]
+            kk = min(k, len(dx) - 1)
+            nn = np.argpartition(D, kk - 1, axis=1)[:, :kk] if kk < len(dx) - 1 else np.argsort(D, axis=1)[:, :kk]
+            nn = np.take_along_axis(nn, np.argsort(np.take_along_axis(D, nn, 1), axis=1), 1)   # nearest first
             i = np.repeat(np.arange(len(dx)), nn.shape[1])
             j = nn.ravel()
             keep = (i < j) | (np.take_along_axis(nn, np.zeros((len(dx), 1), int), 1).ravel()[i] == j)
             d = D[i, j]
             keep &= d < maxd
             i, j, d = i[keep], j[keep], d[keep]
-            w = (1 - d / maxd) ** 1.5 * np.sqrt(dd[i] * dd[j]) * (c["link_brightness"] * (0.35 + 0.65 * vis) * norm)
+            ss_ = sw[sel]
+            w = (1 - d / maxd) ** 1.5 * np.sqrt(dd[i] * dd[j] * ss_[i] * ss_[j]) * (c["link_brightness"] * (0.35 + 0.65 * vis) * norm)
             a, b = self._lines(dx[i], dy[i], dx[j], dy[j], w, W, H)
             idx.append(a); wts.append(b)
         self.bridge *= math.exp(-dt / max(0.05, c["bridge_s"]))

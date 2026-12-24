@@ -107,6 +107,11 @@ high = 120
 threshold = 0.25             # how big a jump counts as a kick (lower = more sensitive)
 min_level = 0.45             # ignore jumps quieter than this (0..1)
 min_interval_s = 0.18        # no two kicks closer than this
+range_db = 6.0               # only sounds within this many dB of your real kicks count (stops basslines
+                             # and other low sounds in a breakdown from counting as kicks)
+memory_db_per_s = 0.1        # how slowly the remembered kick loudness fades when the kick stops
+attack_db = 8.0              # a kick must jump at least this much (dB)...
+attack_s = 0.1               # ...within this time - so risers and bass swells (slow rises) don't count
 burst_band = "kick"          # which band (by name) spawns the extra burst on a kick
 burst = [3, 6]               # extra shapes per kick (min, max)
 zoom_pulse = 0.04            # whole picture zooms in by this much on each kick
@@ -330,6 +335,9 @@ hero_color = "#7dfff0"
 drone_colors = ["#ff3b5c", "#3dff8a", "#ffb02e", "#4d8dff"]
 hud = true                   # score and level at the top
 hud_color = "#ffffff"
+scatter_every = 8            # every N kicks the drones scatter to their corners... (0 = never)
+scatter_kicks = 3            # ...for this many beats, then hunt again
+grace_s = 1.5                # after being caught, the spark can't be caught again for this long (it blinks)
 orbs = false                 # power orbs in the 4 corners (true = on); off means only the shield beats the drones
 shield = true                # after a break, when the kick comes back, the spark gets a shield and hunts the drones
 break_s = 3.0                # no kick for this long = a break (seconds)

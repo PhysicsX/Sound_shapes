@@ -106,6 +106,11 @@ high = 120
 threshold = 0.25             # how big a jump counts as a kick (lower = more sensitive)
 min_level = 0.45             # ignore jumps quieter than this (0..1)
 min_interval_s = 0.18        # no two kicks closer than this
+range_db = 6.0               # only sounds within this many dB of your real kicks count (stops basslines
+                             # and other low sounds in a breakdown from counting as kicks)
+memory_db_per_s = 0.1        # how slowly the remembered kick loudness fades when the kick stops
+attack_db = 8.0              # a kick must jump at least this much (dB)...
+attack_s = 0.1               # ...within this time - so risers and bass swells (slow rises) don't count
 burst_band = "kick"          # which band (by name) spawns the extra burst on a kick
 burst = [3, 6]               # extra shapes per kick (min, max)
 zoom_pulse = 0.04            # whole picture zooms in by this much on each kick
@@ -405,6 +410,23 @@ background_bottom = "#000000"
 
 [[scenes.list]]
 enabled = false
+name = "cards"               # playing cards drawn by the strands, filling the screen; every kick deals a new random card
+layers = ["tendrils"]
+palette = "pearl"
+trails = 0.35
+glow = 0.4
+glow_size = 0.7
+breathe = 0.0
+kick_zoom = 0.15
+chroma_kick = 2
+vignette = 0.4
+grain = 0.02
+background_top = "#000000"
+background_bottom = "#000000"
+tendrils = { formations = ["card"], change_every_kicks = 1, jump = false, bridge = false, tilt = 0.0, orbit = 0.0, swing = 0, count = 4500, steps = 10, reach = 0.22, radial = 0.3, curl = 0.7, head_every = 4, head_size = 0.9, links = 3, link_dist = 0.04, size = 1.75, brightness = 1.4, fine_dots = 1.6, card_morph_s = 0.06, card_transition = "glide", card_fade_s = 0.15, card_flip = false, card_fill = 0.2, card_fill_brightness = 0.2, card_symbol_brightness = 1.6 }
+
+[[scenes.list]]
+enabled = false
 name = "strands_shapes"      # the geometric version: clean 3D shapes, calmer
 layers = ["filaments"]
 palette = "pearl"
@@ -523,7 +545,7 @@ tint_strength = 0.0
 filmic = 0.2
 background_top = "#000000"
 background_bottom = "#000000"
-blackhole = { spectrum = true, edge = true, edge_amount = 0.6, edge_kick = 0.15, edge_width = 0.35, ring = 1.2, inner = false, spectrum_color = 0.0, spectrum_map = "radius", spectrum_base = 0.2, spectrum_gain = 1.2, r_out = 16, exposure = 0.9, spot_brightness = 1.5, kick_flare = 0.6, bass_heat = 0.4, res = 1.0 }
+blackhole = { spectrum = true, edge = true, edge_amount = 0.6, edge_kick = 0.15, edge_width = 0.35, ring = 1.2, inner = false, spectrum_color = 0.0, spectrum_map = "radius", spectrum_base = 0.2, spectrum_gain = 1.2, r_out = 16, exposure = 0.9, spot_brightness = 1.5, kick_flare = 0.6, bass_heat = 0.4 }
 
 [[scenes.list]]
 enabled = false
@@ -782,6 +804,9 @@ hero_color = "#7dfff0"
 drone_colors = ["#ff3b5c", "#3dff8a", "#ffb02e", "#4d8dff"]
 hud = true                   # score and level at the top
 hud_color = "#ffffff"
+scatter_every = 8            # every N kicks the drones scatter to their corners... (0 = never)
+scatter_kicks = 3            # ...for this many beats, then hunt again
+grace_s = 1.5                # after being caught, the spark can't be caught again for this long (it blinks)
 orbs = false                 # power orbs in the 4 corners (true = on); off means only the shield beats the drones
 shield = true                # after a break, when the kick comes back, the spark gets a shield and hunts the drones
 break_s = 3.0                # no kick for this long = a break (seconds)
@@ -849,6 +874,14 @@ gate = 0.6                   # 0 = always lit, 1 = only lit on hits (dark in bet
 gate_release = 0.3           # how fast it fades after a hit (seconds)
 rest_reach = 0.7             # how long the strands stay between hits (0 = pull right back in, 1 = stay full length)
 hold = 0.6                   # how slowly they pull back after a hit (seconds)
+card_morph_s = 0.15          # cards: how long the dots take to glide to the next card (seconds)
+card_transition = "glide"    # cards: "glide" = the dots glide to the new card, "fade" = the new card fades in
+card_fade_s = 0.15           # cards: how long the fade-in takes (seconds)
+card_flip = false            # cards: turn the card over while it changes
+fine_dots = 0.0              # a small sharp dot at every strand root (makes fine shapes like card symbols crisp)
+card_fill = 0.0              # cards: share of the dots spread over the whole card face (looks fuller)
+card_fill_brightness = 0.3   # cards: how bright those face dots are
+card_symbol_brightness = 1.0 # cards: how bright the outline, pips, letters and corner marks are
 beat = 0.0                   # how much the shape thumps outwards on each kick (heartbeat), 0 = off
 swing = 0                    # swing left/right through this many degrees instead of orbiting (0 = orbit)
 swing_s = 8.0                # seconds for one full swing right-to-left-and-back
